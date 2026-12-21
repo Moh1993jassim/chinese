@@ -166,8 +166,8 @@ const loading = () => '<div class="empty"><b>⏳</b>يتحمّل الكتاب…
 function scripts() {
   const out = BD.scripts.map(s => Object.assign({ grp: 'مواقف عاجلة' }, s));
   BD.lessons.forEach(L => {
-    out.push({ id: 'l' + L.no, t: 'الدرس ' + ard(L.no) + ' · ' + L.title, sub: 'الحوار الأساسي من الكتاب', grp: 'الكتاب', lines: L.dlg, img: L.img, tpl: L.tpl.map(t => t.tpl) });
-    out.push(Object.assign({}, L.site, { id: 's' + L.no, t: 'الدرس ' + ard(L.no) + ' · الموقع الحقيقي', grp: 'الكتاب', img: L.no === 4 ? 'bk/img/scn_4.jpg' : L.img }));
+    out.push({ id: 'l' + L.no, t: (L.series ? 'الحلقة ' : 'الدرس ') + ard(L.no) + ' · ' + L.title, sub: L.series ? (L.place || '') : 'الحوار الأساسي من الكتاب', grp: L.series ? 'مسلسل البرج' : 'الكتاب', lines: L.dlg, img: L.img, tpl: L.tpl.map(t => t.tpl) });
+    if (L.site) out.push(Object.assign({}, L.site, { id: 's' + L.no, t: 'الدرس ' + ard(L.no) + ' · الموقع الحقيقي', grp: 'الكتاب', img: L.no === 4 ? 'bk/img/scn_4.jpg' : L.img }));
   });
   return out;
 }
@@ -185,7 +185,7 @@ V.book = () => {
   const L = BD.lessons[u.les - 1], sec = u.lsec || 'dlg';
   let h = '<button class="btn" data-bkback="les" style="margin-bottom:10px">→ كل الدروس</button>' +
     '<div class="bk-hero"><img src="' + L.img + '" alt=""><div class="cap"><span>الدرس ' + ard(L.no) + '</span><b>' + E(L.title) + '</b><span class="py">' + E(L.py) + '</span></div></div>' +
-    tabsHTML([['dlg', '🗣️ الحوار'], ['voc', '📚 المفردات'], ['tpl', '🧩 القوالب'], ['frm', '✨ قوالب صغيرة'], ['gram', '📐 القواعد'], ['site', '🏗️ الموقع الحقيقي'], ['res', '🆘 الإنقاذ والثقافة']], sec, 'bklsec');
+    tabsHTML(L.series ? [['dlg', '🗣️ الحوار'], ['voc', '📚 المفردات'], ['gram', '📐 القواعد'], ['ext', '🪜 التوسيع والقصة']] : [['dlg', '🗣️ الحوار'], ['voc', '📚 المفردات'], ['tpl', '🧩 القوالب'], ['frm', '✨ قوالب صغيرة'], ['gram', '📐 القواعد'], ['ext', '🪜 التوسيع والقصة'], ['site', '🏗️ الموقع الحقيقي'], ['res', '🆘 الإنقاذ والثقافة']], sec, 'bklsec');
   if (sec === 'dlg') {
     h += '<div class="note"><b>المشهد:</b> ' + E(strip(L.scene)) + '</div><ul class="box" style="list-style:none;margin:0 0 10px;padding:0 0 0 0">' + L.goals.map(g => '<li style="padding:4px 12px">🎯 ' + E(g) + '</li>').join('') + '</ul>' + scriptPlayer('l' + L.no);
   } else if (sec === 'voc') {
@@ -197,10 +197,15 @@ V.book = () => {
     h += '<div class="note">احفظ هذه الخمسة مع هذا الدرس حتى تطلع بلا تفكير.</div>' + L.frames.map(i => frameHTML(BD.frames[i])).join('');
   } else if (sec === 'gram') {
     h += L.gram.map(g => '<div class="box"><b style="color:var(--gold)">' + E(g.t) + '</b><div class="bk-ar" style="margin:4px 0 8px">' + E(g.rule) + '</div>' + g.ex.map(e => '<div style="padding:5px 0;border-top:1px dashed var(--line)"><div class="bk-py" style="font-size:16px">' + E(e[0]) + '</div><div class="bk-ar">' + E(e[1]) + '</div></div>').join('') + '</div>').join('');
+  } else if (sec === 'ext') {
+    h += '<h2 class="sec">🪜 سلّم التوسيع</h2><div class="box">' + (L.ext || []).map((x, i) => '<div class="bk-ex">' + inner(x, 'ex' + L.no + '_' + i, 'التوسيع ' + L.no) + '</div>').join('') + '</div>' +
+      (L.retell ? '<h2 class="sec">📖 القصة</h2><div class="box">' + inner(L.retell, 'rt' + L.no, 'القصة ' + L.no) + '</div>' : '') +
+      (L.qa ? '<h2 class="sec">⚡ أسئلة سريعة</h2>' + L.qa.map((x, i) => '<div class="box"><div class="bk-ar" style="color:var(--mut)">' + E(x.ar) + '</div>' + inner({ py: x.q, zh: x.qz, ar: '' }, 'qq' + L.no + '_' + i, 'سؤال') + '<div class="bk-ex">' + inner({ py: x.a, zh: x.az, ar: 'الجواب' }, 'qa' + L.no + '_' + i, 'جواب') + '</div></div>').join('') : '');
   } else if (sec === 'site') {
     h += scriptPlayer('s' + L.no);
   } else {
     const r = L.rescue;
+    if (!r) return h;
     h += '<h2 class="sec">🆘 جملة الإنقاذ</h2><div class="box">' + inner(r, 'rs' + L.no, 'L' + L.no + ' إنقاذ') + '<div class="note" style="margin-top:8px">' + E(r.when) + '</div></div>' +
       '<h2 class="sec">' + E(L.culture.t) + '</h2>' + L.culture.items.map((c, i) => '<div class="box" style="display:grid;grid-template-columns:42px minmax(0,1fr);gap:10px"><img src="' + face(c.w) + '" alt="" style="width:42px;height:42px;border-radius:50%"><div>' + inner({ py: c.py, zh: c.zh, ar: c.ar }, 'cu' + L.no + '_' + i, 'L' + L.no + ' ثقافة') + '</div></div>').join('');
   }

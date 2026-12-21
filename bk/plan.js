@@ -6,12 +6,12 @@
 'use strict';
 if (typeof V === 'undefined') return;
 let K = null, PL = null, PK = [], PKM = {}, BKPf = null;
-if (typeof TABS !== 'undefined' && !TABS.some(t => t[0] === 'talk')) TABS.push(['talk', '🗣️', 'الكلام الحي'], ['plan', '📅', 'الخطة']);
+if (typeof TABS !== 'undefined' && !TABS.some(t => t[0] === 'talk')) TABS.push(['talk', '🗣️', 'الكلام الحي'], ['plan', '📅', 'الخطة'], ['game', '🎮', 'جولة بالبرج']);
 const $q = s => document.querySelector(s);
 const DUET = 'https://claude.ai/duet';
 const APP = 'https://moh1993jassim.github.io/chinese/';
 const BOOK_AUDIO = 'https://routledgetextbooks.com/textbooks/colloquial/language/chinese.php';
-const STK = ['listen', 'dlg', 'build', 'words', 'gram', 'subs', 'trans', 'role', 'test'];
+const STK = new Proxy([], { get: (t, i) => (window.BKP && BKP.STN[i] ? BKP.STN[i][0] : undefined) });
 const TAGS = { s: ['😎', 'دارجة'], ne: ['🧭', 'شمالية'], x: ['⚠️', 'افهمها ولا تقلها'], p: ['🎩', 'مؤدبة للمدير'] };
 const ard = n => K ? K.ard(n) : String(n);
 const today = () => K.tday();
@@ -41,6 +41,7 @@ function isDone(n, x, key) {
     return x.again ? !!(r.lastOk && r.lastOk >= (p.since[n] || today())) : r.stars >= 1;
   }
   if (x.k === 'rec') return recCount(n) >= x.c;
+  if (x.k === 'game') return !!(window.BKGAME && BKGAME.done(x.ep));
   return false;
 }
 function stat(n) {
@@ -59,6 +60,7 @@ let justDone = false;
 function prepare() {
   if (!PL) return;
   const p = PS();
+  if (p.v !== PL.version) { const keep = { linked: p.linked, ui: p.ui, rep: {} }; Object.keys(p).forEach(k => delete p[k]); Object.assign(p, keep, { v: PL.version, cur: 1, done: {}, t: {}, site: {}, since: {}, txt: {}, score: {} }); }
   if (!p.since[p.cur]) p.since[p.cur] = today();
   while (p.done[p.cur] && p.done[p.cur] < today() && p.cur <= PL.days.length) { p.cur++; p.since[p.cur] = p.since[p.cur] || today(); }
   const n = p.cur, D = dayObj(n); if (!D) return;
@@ -146,6 +148,7 @@ function start(n, sec, i) {
     case 'frames': BKPf.run(frameSteps(x.n), meta('القوالب الصغيرة', null, { rebuild: () => frameSteps(x.n), onDone: () => mark(key) })); return;
     case 'scene': roleplay(x.s, x.cover, () => mark(key)); return;
     case 'board': p.ret = { key, t: x.t }; K.ST().ui.bsec = x.s; save(); go('boards'); return;
+    case 'game': if (window.BKGAME) BKGAME.open(x.ep); return;
     default: p.mode = { n, sec, i }; save(); render(); window.scrollTo(0, 0);
   }
 }
@@ -260,7 +263,7 @@ function homeView() {
     '<h2 class="sec">الأساسي <small class="pl-min">' + ard(coreMin) + ' دقيقة · لازم يخلص الليلة</small></h2><div class="pl-list">' + D.core.map((x, i) => taskRow(n, 'c', i, x, nx)).join('') + '</div>' +
     '<h2 class="sec">الإضافي <small class="pl-min">حتى تكمل الساعتين (' + ard(allMin) + ' دقيقة كلها)</small></h2><div class="pl-list">' + D.extra.map((x, i) => taskRow(n, 'e', i, x, nx)).join('') + '</div>' +
     duetCard(n) +
-    '<div class="pl-tiles"><button data-tab="plan">📅<span>الخطة كاملة</span></button><button data-tab="path">🗺️<span>الدروس</span></button><button data-tab="talk">🗣️<span>الكلام الحي</span></button><button data-tab="scenes">🎬<span>المواقف</span></button></div>';
+    '<div class="pl-tiles"><button data-tab="plan">📅<span>الخطة كاملة</span></button><button data-tab="path">🗺️<span>الحلقات</span></button><button data-tab="game">🎮<span>جولة بالبرج</span></button><button data-tab="talk">🗣️<span>الكلام الحي</span></button></div>';
   if (justDone) { justDone = false; setTimeout(() => toast('🎉 خلّصت أساسي اليوم ' + ard(n)), 60); }
   return h;
 }
@@ -301,16 +304,16 @@ V.talk = () => {
 };
 
 /* ═══════════ الشريط السفلي والمزيد ═══════════ */
-const MAIN = [['home', '🏠', 'اليوم'], ['path', '🗺️', 'الدروس'], ['talk', '🗣️', 'الكلام الحي'], ['boards', '🧩', 'اللوحات'], ['more', '☰', 'المزيد']];
-const ALIAS = { teach: 'home', plan: 'home', scenes: 'talk' };
+const MAIN = [['home', '🏠', 'اليوم'], ['path', '🗺️', 'الحلقات'], ['talk', '🗣️', 'الكلام الحي'], ['boards', '🧩', 'اللوحات'], ['more', '☰', 'المزيد']];
+const ALIAS = { teach: 'home', plan: 'home', scenes: 'talk', game: 'home' };
 window.nav = function () {
   const t = ALIAS[S.tab] || S.tab, cur = MAIN.some(m => m[0] === t) ? t : 'more';
   let dot = 0; try { if (PL && K) { const s = stat(PS().cur); dot = s.ct - s.c; } } catch (e) {}
   $q('#nav').innerHTML = MAIN.map(m => '<button class="nb bk-nb' + (cur === m[0] ? ' on' : '') + '" data-tab="' + m[0] + '"><b>' + m[1] + '</b>' + m[2] + (m[0] === 'home' && dot ? '<span class="dot">' + dot + '</span>' : '') + '</button>').join('');
 };
 V.more = () => {
-  const items = [['plan', '📅', 'الخطة كاملة', '٤٢ يوماً'], ['scenes', '🎬', 'المواقف', 'حوارات بالصوت'], ['book', '📖', 'الكتاب', 'الدروس كمرجع']].concat(
-    TABS.filter(t => !['home', 'teach', 'book', 'boards', 'scenes', 'path', 'more', 'talk', 'plan', 'listen'].includes(t[0])).map(t => [t[0], t[1], t[2], '']));
+  const items = [['game', '🎮', 'جولة بالبرج', 'لعبة المواقف'], ['plan', '📅', 'الخطة كاملة', '٤٢ يوماً'], ['scenes', '🎬', 'المواقف', 'حوارات بالصوت'], ['book', '📖', 'الكتاب', 'الدروس كمرجع']].concat(
+    TABS.filter(t => !['home', 'teach', 'book', 'boards', 'scenes', 'path', 'more', 'talk', 'plan', 'listen', 'game'].includes(t[0])).map(t => [t[0], t[1], t[2], '']));
   return '<h2 class="sec">☰ كل الأقسام</h2><div class="bk-more">' + items.map(t => '<button data-tab="' + t[0] + '"><b>' + t[1] + '</b><span>' + E(t[2]) + '</span>' + (t[3] ? '<small>' + E(t[3]) + '</small>' : '') + '</button>').join('') + '</div>' +
     '<div class="note" style="margin-top:12px">الأقسام القديمة (الشبكات، المفردات، الإنقاذ…) باقية هنا كمراجع، والخطة اليومية تمشي من «اليوم».</div>';
 };
@@ -365,7 +368,7 @@ window.profileCard = function () {
   return '<div class="profile"><img src="' + AVATAR + '" alt="محمد جاسم"><div style="flex:1;min-width:0"><div class="pn">محمد جاسم · 苏涵</div><div class="pr">مترجم COSL · متعلّم الصينية</div><div class="pt">' +
     '<span style="color:var(--gold)">🔥 اليوم ' + ard(n) + '/' + ard(PL ? PL.days.length : 42) + '</span><span style="color:var(--green)">✅ ' + ard(cards.filter(c => (c.b || 0) >= 1).length) + ' جملة ثابتة</span><span style="color:var(--blue)">⏰ ' + ard(K ? dueCards().length : 0) + ' مراجعة</span></div></div></div>';
 };
-window.BKPLAN = { roleplay: sid => roleplay(sid, false), report, SETUP: () => SETUP(), next: () => nextLine() };
+window.BKPLAN = { roleplay: sid => roleplay(sid, false), report, SETUP: () => SETUP(), next: () => nextLine(), curEp: () => { const D = PL && dayObj(Math.min(PS().cur, PL.days.length)); return (D && D.ep) || 1; } };
 
 /* ═══════════ التحميل ═══════════ */
 function ready() {
