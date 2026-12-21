@@ -527,7 +527,7 @@ document.addEventListener('click', e => {
   if (d.bkdir) { doDir(+d.bkdir); return; }
   if (d.bkverb) { u.verb = +d.bkverb; rr(); const x = BD.verbs[u.verb]; say(x.zh, 0.82); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
   if (d.bkcmp) { const q = document.getElementById('bkeq' + d.bkcmp); if (q) { q.classList.remove('play'); void q.offsetWidth; q.classList.add('play'); } say(BD.compounds[+d.bkcmp].rz, 0.82); return; }
-  if (d.bkrp) { const s = session(); s.sid = d.bkrp; s.step = 1; s.rpi = 0; s.rph = 0; s.rpt = 0; s.rres = {}; s.done = false; save(); go('teach'); return; }
+  if (d.bkrp) { if (window.BKPLAN) { BKPLAN.roleplay(d.bkrp); return; } const s = session(); s.sid = d.bkrp; s.step = 1; s.rpi = 0; s.rph = 0; s.rpt = 0; s.rres = {}; s.done = false; save(); go('teach'); return; }
   const s = session();
   if (d.bknext) { s.step++; if (s.step === 1) { s.rpi = 0; s.rph = 0; s.rpt = 0; s.rres = {}; } rr(); window.scrollTo(0, 0); return; }
   if (d.bklearn) { const id = s.rq[s.ri].slice(1), it = cardItem(s.rq[s.ri]); b.cards['dr_' + id] = { b: 0, due: addD(tday(), 1), py: it.py, zh: it.zh, ar: it.ar, f: it.f }; s.ri++; rr(); return; }
@@ -580,7 +580,7 @@ Promise.all([
   fetch('bk/a/list.json').then(r => r.json()).catch(() => [])
 ]).then(([d, list]) => {
   BD = d; list.forEach(h => CLIPS.add(h));
-  window.BK = { BD, CLIPS, fnv, say: (t, r) => say(t, r), sayWait, sayPy, sayPyWait, fsH, face, who, ST, ard, tday, addD, sleep, strip, loadPP, gradeX, marks, hasZh, PP, scriptById, playBtns, stop: () => stopAll() };
+  window.BK = { BD, CLIPS, fnv, say: (t, r) => say(t, r), sayWait, sayPy, sayPyWait, fsH, face, who, ST, ard, tday, addD, sleep, strip, loadPP, gradeX, marks, hasZh, PP, scriptById, scripts, playBtns, inner, frameHTML, grade, GORDER, playScript: id => playScript(id), stop: () => { bkTok++; try { AU.pause(); } catch (e) {} try { seqStop = true; speechSynthesis.cancel(); } catch (e) {} } };
   document.dispatchEvent(new Event('bk-ready'));
   render();
 }).catch(() => toast('⚠️ ما تحمّل الكتاب، حدّث الصفحة'));

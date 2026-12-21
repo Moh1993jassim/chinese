@@ -161,6 +161,14 @@ function open(n, i) {
   if (!el) { el = document.createElement('div'); el.id = 'bkPlayer'; document.body.appendChild(el); }
   draw();
 }
+function run(steps, meta) {
+  G = { custom: meta || {}, n: null, i: null, st: 'custom', steps, k: 0, ok: 0, tot: 0, xp: 0, ans: null, picked: [], show: false, rsc: null };
+  document.body.classList.add('bk-playing');
+  let el = $q('#bkPlayer');
+  if (!el) { el = document.createElement('div'); el.id = 'bkPlayer'; document.body.appendChild(el); }
+  draw(); autoPlay(steps[0]);
+}
+window.BKP = { open: (n, i) => { open(n, i); if (G) autoPlay(G.steps[0]); }, run, rec: (n, k) => rec(n, k), STN, unlocked, nextStation, lessonStars: n => lessonStars(n), shuffle, pick, mcqListen };
 function close() { G = null; K.stop(); document.body.classList.remove('bk-playing'); const el = $q('#bkPlayer'); if (el) el.remove(); render(); }
 function sayL(l, rate) { if (l.zh && /[\u4e00-\u9fff]/.test(l.zh)) K.say(l.zh, rate); else if (!K.sayPy(l.py, rate)) { /* لا يوجد صوت */ } }
 function lis(l) {
@@ -226,20 +234,23 @@ function result() {
   const el = $q('#bkPlayer'), b = P();
   const pct = G.tot ? G.ok / G.tot : 1;
   const stars = pct >= 0.9 ? 3 : pct >= 0.7 ? 2 : pct >= 0.5 ? 1 : 0;
-  const needPass = G.st === 'test' && pct < 0.8;
+  const needPass = (G.st === 'test' || (G.custom && G.custom.pass)) && pct < 0.8;
   const got = needPass ? 0 : stars;
-  b.path[G.n] = b.path[G.n] || {};
-  const old = b.path[G.n][G.st] || { stars: 0 };
-  b.path[G.n][G.st] = { stars: Math.max(old.stars, got), best: Math.max(old.best || 0, Math.round(pct * 100)), last: K.tday() };
+  if (!G.custom) {
+    b.path[G.n] = b.path[G.n] || {};
+    const old = b.path[G.n][G.st] || { stars: 0 };
+    b.path[G.n][G.st] = { stars: Math.max(old.stars, got), best: Math.max(old.best || 0, Math.round(pct * 100)), last: K.tday(), lastOk: got >= 1 ? K.tday() : old.lastOk };
+    if (G.st === 'dlg' && got >= 1) K.BD.lessons[G.n - 1].dlg.forEach((l, i) => { const id = 'ld_' + G.n + '_' + i; if (!b.cards[id]) b.cards[id] = { b: 0, due: K.addD(K.tday(), 1), py: l.py, zh: l.zh, ar: l.ar, f: l.f }; });
+  } else if (G.custom.onDone) { try { G.custom.onDone(pct, got); } catch (e) { console.log(e); } }
   b.xp += G.xp; b.xpd[K.tday()] = (b.xpd[K.tday()] || 0) + G.xp;
   const dd = K.tday(); if (b.last !== dd) { b.streak = b.last === K.addD(dd, -1) ? (b.streak || 0) + 1 : 1; b.last = dd; }
   save();
-  const L = K.BD.lessons[G.n - 1];
+  const L = G.custom ? null : K.BD.lessons[G.n - 1];
   el.innerHTML = '<div class="bk-result"><div class="bk-confetti">' + Array.from({ length: 26 }, (_, i) => '<i style="--i:' + i + ';--x:' + (Math.random() * 100) + '%;--d:' + (0.6 + Math.random() * 1.2) + 's;--c:' + ['#f5c451', '#3ec98a', '#5aa9e6', '#ff6b6b', '#b07bff'][i % 5] + '"></i>').join('') + '</div>' +
-    '<h2>' + (needPass ? 'قريب! تحتاج ٨٠٪' : stars ? 'خلصت المحطة!' : 'عيدها مرة ثانية') + '</h2><div class="bk-stars">' + [1, 2, 3].map(k => '<i class="' + (got >= k ? 'on' : '') + '" style="animation-delay:' + (k * 0.25) + 's">★</i>').join('') + '</div>' +
+    '<h2>' + (needPass ? 'قريب! تحتاج ٨٠٪' : stars ? (G.custom ? 'خلصت! ' + E(G.custom.title || '') : 'خلصت المحطة!') : 'عيدها مرة ثانية') + '</h2><div class="bk-stars">' + [1, 2, 3].map(k => '<i class="' + (got >= k ? 'on' : '') + '" style="animation-delay:' + (k * 0.25) + 's">★</i>').join('') + '</div>' +
     '<div class="bk-res"><div><b data-count="' + G.xp + '">0</b><small>نقطة</small></div><div><b>' + K.ard(Math.round(pct * 100)) + '٪</b><small>الدقة</small></div><div><b>' + K.ard(xpToday()) + '</b><small>نقاط اليوم</small></div></div>' +
-    (G.st === 'test' && !needPass ? '<div class="note"><b>مهمة الموقع:</b> ' + E(L.mission) + '</div>' : '') +
-    '<div class="bk-two"><button class="bk-no" data-bkagain="1">↺ عيد المحطة</button><button class="bk-yes" data-bkx="1">متابعة ▶</button></div></div>';
+    (L && G.st === 'test' && !needPass ? '<div class="note"><b>مهمة الموقع:</b> ' + E(L.mission) + '</div>' : '') + (((G.custom && G.custom.next) || (window.BKPLAN && BKPLAN.next && S.tab === 'home')) ? '<div class="note">' + ((G.custom && G.custom.next) || BKPLAN.next)() + '</div>' : '') +
+    '<div class="bk-two"><button class="bk-no" data-bkagain="1">↺ ' + (G.custom ? 'عيدها' : 'عيد المحطة') + '</button><button class="bk-yes" data-bkx="1">متابعة ▶</button></div></div>';
   const c = el.querySelector('[data-count]'); let v = 0; const tgt = G.xp; const iv = setInterval(() => { v = Math.min(tgt, v + Math.max(1, Math.ceil(tgt / 20))); c.textContent = K.ard(v); if (v >= tgt) clearInterval(iv); }, 40);
 }
 
@@ -253,11 +264,11 @@ document.addEventListener('click', e => {
   if (!G) return;
   const s = G.steps[G.k];
   if (d.bkx) { close(); return; }
-  if (d.bkagain) { const n = G.n, i = G.i; open(n, i); autoPlay(G.steps[0]); return; }
+  if (d.bkagain) { if (G.custom) { const c = G.custom, st = G.steps; run(c.rebuild ? c.rebuild() : st, c); return; } const n = G.n, i = G.i; open(n, i); autoPlay(G.steps[0]); return; }
   if (d.bknx) { next(); return; }
   if (d.bkreplay) { sayL(s.audio, 0.82); return; }
   if (d.bkpall) { (async () => { for (const l of s.playAll) { if (!G) return; await K.sayWait(l.zh, 0.9); await K.sleep(400); } })(); return; }
-  if (d.bkopt != null) { G.ans = +d.bkopt; score(G.ans === s.ok); draw(); sayL(s.ans, 0.82); if (G.ans !== s.ok) { const el = $q('.bk-opts'); el && el.classList.add('bk-shake'); } return; }
+  if (d.bkopt != null) { G.ans = +d.bkopt; score(G.ans === s.ok); if (s.onGrade) s.onGrade(G.ans === s.ok); draw(); sayL(s.ans, 0.82); if (G.ans !== s.ok) { const el = $q('.bk-opts'); el && el.classList.add('bk-shake'); } return; }
   if (d.bktile != null) { G.picked.push(+d.bktile); draw(); return; }
   if (d.bkun != null) { G.picked.splice(+d.bkun, 1); draw(); return; }
   if (d.bkchk) {
@@ -276,7 +287,7 @@ document.addEventListener('click', e => {
     }
     G.show = true; draw(); sayL(s.ans, 0.82); return;
   }
-  if (d.bkself != null) { const ok = d.bkself === '1'; G.ans = ok; score(ok); draw(); return; }
+  if (d.bkself != null) { const ok = d.bkself === '1'; G.ans = ok; score(ok); if (s.onGrade) s.onGrade(ok); draw(); return; }
   if (d.bkshd) { G.xp += 5; next(); return; }
   if (d.bkchn) { G.ci = (G.ci || 1) + 1; draw(); const st = s.steps[G.ci - 1]; st && K.sayPy(st[0], 0.82); const c = $q('.bk-chain'); c && c.lastElementChild && c.lastElementChild.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
 });
