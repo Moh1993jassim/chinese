@@ -55,6 +55,17 @@ function synth(t, rate) {
   });
 }
 const _say = window.say, _stop = window.stopAll;
+function sayPy(py, rate) {
+  const k = fnv('py:' + py); bkTok++;
+  try { speechSynthesis.cancel(); } catch (e) {}
+  if (CLIPS.has(k)) { AU.src = 'bk/a/' + k + '.mp3'; AU.defaultPlaybackRate = AU.playbackRate = clipRate(rate); AU.play().catch(() => {}); return true; }
+  return false;
+}
+async function sayPyWait(py, rate) {
+  const k = fnv('py:' + py);
+  if (!CLIPS.has(k)) return;
+  await new Promise(res => { AU.onended = res; AU.onerror = res; AU.src = 'bk/a/' + k + '.mp3'; AU.defaultPlaybackRate = AU.playbackRate = clipRate(rate); const p = AU.play(); if (p && p.catch) p.catch(res); setTimeout(res, 20000); });
+}
 async function sayWait(t, rate) {
   const s = String(t || '');
   if (CLIPS.has(fnv(s))) { if (await clip(s, clipRate(rate))) return; }
@@ -567,7 +578,12 @@ NEW.slice().reverse().forEach(n => { if (!TABS.some(x => x[0] === n[0])) TABS.sp
 Promise.all([
   fetch('bk/book_data.json').then(r => r.json()),
   fetch('bk/a/list.json').then(r => r.json()).catch(() => [])
-]).then(([d, list]) => { BD = d; list.forEach(h => CLIPS.add(h)); render(); }).catch(() => toast('⚠️ ما تحمّل الكتاب، حدّث الصفحة'));
+]).then(([d, list]) => {
+  BD = d; list.forEach(h => CLIPS.add(h));
+  window.BK = { BD, CLIPS, fnv, say: (t, r) => say(t, r), sayWait, sayPy, sayPyWait, fsH, face, who, ST, ard, tday, addD, sleep, strip, loadPP, gradeX, marks, hasZh, PP, scriptById, playBtns, stop: () => stopAll() };
+  document.dispatchEvent(new Event('bk-ready'));
+  render();
+}).catch(() => toast('⚠️ ما تحمّل الكتاب، حدّث الصفحة'));
 try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
 render();
 })();
