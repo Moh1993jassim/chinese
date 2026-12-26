@@ -93,3 +93,6 @@ body.light .sh-nb{color:#6a3fc0}
 @keyframes shShake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 .sh-nav{display:flex;gap:8px;margin-top:10px}.sh-nav button{flex:1;padding:11px;border-radius:14px;background:var(--card2);border:1px solid var(--line);font-weight:700}
 .sh-nav .go{flex:2;background:linear-gradient(180deg,#ffd76a,var(--gold) 45%,var(--gold2));color:#1b1406;border:0}
+
+/* بنيين داخل الشروحات العربية */
+.bk-ar .py,.bk-rule .py,.bk-py .py,.box b .py,.note .py{color:var(--gold);direction:ltr;unicode-bidi:isolate;display:inline-block;font-weight:700;font-size:inherit;margin:0}
