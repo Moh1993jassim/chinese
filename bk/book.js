@@ -5,6 +5,8 @@
    الملف مستقل: لا يغيّر بيانات التطبيق القديمة، ويحفظ تقدّمه داخل S.bk */
 (function () {
 'use strict';
+const HS = s => E(s).replace(/&lt;(\/?)(b|span)(?: class=&quot;py&quot;)?&gt;/g, (m, sl, t) => '<' + sl + (t === 'span' && !sl ? 'span class="py"' : t) + '>');
+
 if (typeof V === 'undefined' || typeof TABS === 'undefined') return;
 
 let BD = null;
@@ -196,7 +198,7 @@ V.book = () => {
   } else if (sec === 'frm') {
     h += '<div class="note">احفظ هذه الخمسة مع هذا الدرس حتى تطلع بلا تفكير.</div>' + L.frames.map(i => frameHTML(BD.frames[i])).join('');
   } else if (sec === 'gram') {
-    h += L.gram.map(g => '<div class="box"><b style="color:var(--gold)">' + E(g.t) + '</b><div class="bk-ar" style="margin:4px 0 8px">' + E(g.rule) + '</div>' + g.ex.map(e => '<div style="padding:5px 0;border-top:1px dashed var(--line)"><div class="bk-py" style="font-size:16px">' + E(e[0]) + '</div><div class="bk-ar">' + E(e[1]) + '</div></div>').join('') + '</div>').join('');
+    h += L.gram.map(g => '<div class="box"><b style="color:var(--gold)">' + HS(g.t) + '</b><div class="bk-ar" style="margin:4px 0 8px">' + HS(g.rule) + '</div>' + g.ex.map(e => '<div style="padding:5px 0;border-top:1px dashed var(--line)"><div class="bk-py" style="font-size:16px">' + HS(e[0]) + '</div><div class="bk-ar">' + HS(e[1]) + '</div></div>').join('') + '</div>').join('');
   } else if (sec === 'ext') {
     h += '<h2 class="sec">🪜 سلّم التوسيع</h2><div class="box">' + (L.ext || []).map((x, i) => '<div class="bk-ex">' + inner(x, 'ex' + L.no + '_' + i, 'التوسيع ' + L.no) + '</div>').join('') + '</div>' +
       (L.retell ? '<h2 class="sec">📖 القصة</h2><div class="box">' + inner(L.retell, 'rt' + L.no, 'القصة ' + L.no) + '</div>' : '') +

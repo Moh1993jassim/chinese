@@ -5,6 +5,8 @@
    + شريط سفلي ثابت بخمس أزرار بدل الشريط اللي ينسحب، و«المزيد» يجمع باقي الأقسام. */
 (function () {
 'use strict';
+const HS = s => E(s).replace(/&lt;(\/?)(b|span)(?: class=&quot;py&quot;)?&gt;/g, (m, sl, t) => '<' + sl + (t === 'span' && !sl ? 'span class="py"' : t) + '>');
+
 if (typeof V === 'undefined') return;
 let K = null;
 const $q = s => document.querySelector(s);
@@ -120,7 +122,7 @@ function build(n, st) {
   if (st === 'gram') {
     const out = [];
     L.gram.forEach(g => {
-      out.push({ type: 'info', title: g.t, html: '<p class="bk-rule">' + E(g.rule) + '</p>' + g.ex.map(e => '<div class="bk-exl"><button class="btn play" ' + (e[2] ? 'data-say="' + E(e[2]) + '"' : 'data-bkpy="' + E(e[0]) + '"') + '>🔊</button><div><div class="bk-py">' + E(e[0]) + '</div><div class="bk-ar">' + E(e[1]) + '</div></div></div>').join('') });
+      out.push({ type: 'info', title: String(g.t || '').replace(/<[^>]+>/g, ''), html: '<p class="bk-rule">' + HS(g.rule) + '</p>' + g.ex.map(e => '<div class="bk-exl"><button class="btn play" ' + (e[2] ? 'data-say="' + E(e[2]) + '"' : 'data-bkpy="' + E(String(e[0]).replace(/<[^>]+>/g, '')) + '"') + '>🔊</button><div><div class="bk-py">' + HS(e[0]) + '</div><div class="bk-ar">' + HS(e[1]) + '</div></div></div>').join('') });
       const o = orderOf(line(g.ex[g.ex.length - 1][0], '', g.ex[g.ex.length - 1][1]), 'طبّق القاعدة: رتّب الجملة'); if (o) out.push(o);
     });
     return out;
