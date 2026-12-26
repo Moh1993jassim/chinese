@@ -122,8 +122,9 @@ function build(n, st) {
   if (st === 'gram') {
     const out = [];
     L.gram.forEach(g => {
-      out.push({ type: 'info', title: String(g.t || '').replace(/<[^>]+>/g, ''), html: '<p class="bk-rule">' + HS(g.rule) + '</p>' + g.ex.map(e => '<div class="bk-exl"><button class="btn play" ' + (e[2] ? 'data-say="' + E(e[2]) + '"' : 'data-bkpy="' + E(String(e[0]).replace(/<[^>]+>/g, '')) + '"') + '>🔊</button><div><div class="bk-py">' + HS(e[0]) + '</div><div class="bk-ar">' + HS(e[1]) + '</div></div></div>').join('') });
-      const o = orderOf(line(g.ex[g.ex.length - 1][0], '', g.ex[g.ex.length - 1][1]), 'طبّق القاعدة: رتّب الجملة'); if (o) out.push(o);
+      out.push({ type: 'info', title: String(g.t || '').replace(/<[^>]+>/g, ''), html: '<p class="bk-rule">' + HS(g.rule) + '</p>' + g.ex.map(e => /^خطأ/.test(e[1] || '') ? '<div class="bk-exl bk-wrong"><span class="bk-x">❌</span><div><div class="bk-py"><s>' + HS(e[0]) + '</s></div><div class="bk-ar">' + HS(e[1]) + '</div></div></div>' : '<div class="bk-exl"><button class="btn play" ' + (e[2] ? 'data-say="' + E(e[2]) + '"' : 'data-bkpy="' + E(e[0]) + '"') + '>🔊</button><div><div class="bk-py">' + HS(e[0]) + '</div><div class="bk-ar">' + HS(e[1]) + '</div></div></div>').join('') });
+      const good = g.ex.filter(e => !/^خطأ/.test(e[1] || '')), ge = good[good.length - 1];
+      const o = ge && orderOf(line(ge[0], '', ge[1]), 'طبّق القاعدة: رتّب الجملة'); if (o) out.push(o);
     });
     return out;
   }

@@ -198,7 +198,7 @@ V.book = () => {
   } else if (sec === 'frm') {
     h += '<div class="note">احفظ هذه الخمسة مع هذا الدرس حتى تطلع بلا تفكير.</div>' + L.frames.map(i => frameHTML(BD.frames[i])).join('');
   } else if (sec === 'gram') {
-    h += L.gram.map(g => '<div class="box"><b style="color:var(--gold)">' + HS(g.t) + '</b><div class="bk-ar" style="margin:4px 0 8px">' + HS(g.rule) + '</div>' + g.ex.map(e => '<div style="padding:5px 0;border-top:1px dashed var(--line)"><div class="bk-py" style="font-size:16px">' + HS(e[0]) + '</div><div class="bk-ar">' + HS(e[1]) + '</div></div>').join('') + '</div>').join('');
+    h += L.gram.map(g => '<div class="box"><b style="color:var(--gold)">' + HS(g.t) + '</b><div class="bk-ar" style="margin:4px 0 8px">' + HS(g.rule) + '</div>' + g.ex.map(e => { const bad = /^خطأ/.test(e[1] || ''); return '<div style="padding:5px 0;border-top:1px dashed var(--line)"' + (bad ? ' class="bk-wrong"' : '') + '><div class="bk-py" style="font-size:16px">' + (bad ? '❌ <s>' + HS(e[0]) + '</s>' : HS(e[0])) + '</div><div class="bk-ar">' + HS(e[1]) + '</div></div>'; }).join('') + '</div>').join('');
   } else if (sec === 'ext') {
     h += '<h2 class="sec">🪜 سلّم التوسيع</h2><div class="box">' + (L.ext || []).map((x, i) => '<div class="bk-ex">' + inner(x, 'ex' + L.no + '_' + i, 'التوسيع ' + L.no) + '</div>').join('') + '</div>' +
       (L.retell ? '<h2 class="sec">📖 القصة</h2><div class="box">' + inner(L.retell, 'rt' + L.no, 'القصة ' + L.no) + '</div>' : '') +
@@ -586,7 +586,8 @@ Promise.all([
   fetch('bk/book_data.json').then(r => r.json()),
   fetch('bk/a/list.json').then(r => r.json()).catch(() => [])
 ]).then(([d, list]) => {
-  BD = d; list.forEach(h => CLIPS.add(h));
+  const clean = o => typeof o === 'string' ? o.replace(/<span class="py">(.*?)<\/span>/g, '$1').replace(/<\/?[a-z][^>]*>/gi, '') : Array.isArray(o) ? o.map(clean) : o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, clean(v)])) : o;
+  BD = clean(d); list.forEach(h => CLIPS.add(h));
   window.BK = { BD, CLIPS, fnv, say: (t, r) => say(t, r), sayWait, sayPy, sayPyWait, fsH, face, who, ST, ard, tday, addD, sleep, strip, loadPP, gradeX, marks, hasZh, PP, scriptById, scripts, playBtns, inner, frameHTML, grade, GORDER, playScript: id => playScript(id), stop: () => { bkTok++; try { AU.pause(); } catch (e) {} try { seqStop = true; speechSynthesis.cancel(); } catch (e) {} } };
   document.dispatchEvent(new Event('bk-ready'));
   render();
