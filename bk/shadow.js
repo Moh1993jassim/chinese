@@ -29,24 +29,35 @@ function play(zh, rate) {
     AU.src = u; AU.playbackRate = rate || ST().set.rate || 1; AU.play().catch(() => res(1.5));
   });
 }
-function stopAudio() { stopReq = true; seqOn = false; try { AU.pause(); } catch (e) {} try { speechSynthesis.cancel(); } catch (e) {} if (rec && rec.state === 'recording') rec.stop(); }
+function stopAudio() { stopReq = true; seqOn = false; try { AU.pause(); } catch (e) {} try { speechSynthesis.cancel(); } catch (e) {} if (rec && rec.state === 'recording') rec.stop(); releaseMic(); }
 function beep() { try { const C = window.__shAC = window.__shAC || new (window.AudioContext || window.webkitAudioContext)(); const o = C.createOscillator(), g = C.createGain(); o.frequency.value = 880; g.gain.setValueAtTime(.12, C.currentTime); g.gain.exponentialRampToValueAtTime(.0001, C.currentTime + .15); o.connect(g).connect(C.destination); o.start(); o.stop(C.currentTime + .16); } catch (e) {} }
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
-/* ── التسجيل ── */
+/* ── التسجيل (مضبوط للآيفون: المايك ينفتح بعد الصوت الأصلي وينسد بعد التسجيل) ── */
 let stream = null, rec = null, mine = {};
+const MT = (() => { if (!window.MediaRecorder) return null; for (const t of ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/aac']) { try { if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) return t; } catch (e) {} } return ''; })();
+async function getMic() { if (stream && stream.getAudioTracks().some(t => t.readyState === 'live')) return stream; stream = await navigator.mediaDevices.getUserMedia({ audio: true }); return stream; }
+function releaseMic() { if (stream) { stream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} }); stream = null; } }
+function say2(msg) { const r = $q('#shRes'); if (r) r.innerHTML = msg; }
 async function record(sec, idx) {
-  try { stream = stream || await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); } catch (e) { (window.toast ? toast('🎤 اسمح للمايك من إعدادات سفاري') : alert('اسمح للمايك')); return null; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { say2('❌ هذا المتصفح ما يدعم التسجيل. افتح الرابط بسفاري وحدّث نظام الآيفون.'); return null; }
+  let s; try { s = await getMic(); } catch (e) { say2('🎤 المايك مسدود. روح: الإعدادات ← تطبيقات ← سفاري ← المايكروفون ← «سماح»، وبعدين أعد المحاولة.'); return null; }
   return new Promise(res => {
-    const chunks = []; try { rec = new MediaRecorder(stream); } catch (e) { res(null); return; }
-    rec.ondataavailable = e => e.data.size && chunks.push(e.data);
-    rec.onstop = () => { const b = new Blob(chunks, { type: rec.mimeType || 'audio/mp4' }); if (mine[idx]) URL.revokeObjectURL(mine[idx]); mine[idx] = URL.createObjectURL(b); res(mine[idx]); };
-    rec.start(); recUI(idx, sec);
-    setTimeout(() => { if (rec.state === 'recording') rec.stop(); }, sec * 1000);
+    const chunks = []; let r;
+    try { r = MT ? new MediaRecorder(s, { mimeType: MT }) : new MediaRecorder(s); } catch (e) { try { r = new MediaRecorder(s); } catch (e2) { releaseMic(); say2('❌ التسجيل ما اشتغل (' + esc(e2.name || '') + ').'); res(null); return; } }
+    rec = r;
+    r.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    r.onstop = () => { releaseMic(); if (!chunks.length) { say2('❌ ما انسجّل صوت. قرّب الموبايل وجرّب مرة ثانية.'); res(null); return; }
+      const bl = new Blob(chunks, { type: r.mimeType || MT || 'audio/mp4' }); if (mine[idx]) URL.revokeObjectURL(mine[idx]); mine[idx] = URL.createObjectURL(bl); res(mine[idx]); };
+    try { r.start(200); } catch (e) { releaseMic(); say2('❌ ما گدرت أبدي التسجيل (' + esc(e.name || '') + ').'); res(null); return; }
+    recUI(idx, sec); say2('🔴 <b>ردّدها هسه!</b> دا أسجّل…');
+    setTimeout(() => { if (r.state === 'recording') r.stop(); }, sec * 1000);
   });
 }
 function recUI(idx, sec) { const b = $q('#shRecBar'); if (!b) return; b.style.transition = 'none'; b.style.width = '0%'; void b.offsetWidth; b.style.transition = 'width ' + sec + 's linear'; b.style.width = '100%'; }
-function playMine(idx) { return new Promise(res => { if (!mine[idx]) { res(); return; } const a = new Audio(mine[idx]); a.onended = res; a.onerror = res; a.play().catch(res); }); }
+/* نفس مشغّل الصوت اللي اشتغل بلمستك، حتى الآيفون ما يمنعه */
+function playMine(idx) { return new Promise(res => { if (!mine[idx]) { res(); return; } AU.onended = res; AU.onerror = () => { say2('❌ ما گدرت أشغّل التسجيل.'); res(); }; AU.src = mine[idx]; AU.playbackRate = 1; AU.play().catch(() => { say2('▶️ اضغط «صوتي» حتى تسمع تسجيلك.'); res(); }); }); }
+function enableMine() { document.querySelectorAll('[data-sha="mine"],[data-sha="cmp"]').forEach(b => b.disabled = false); }
 
 /* ── التقييم الآلي (التعرّف على الكلام بالمتصفح) ── */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -70,9 +81,13 @@ function recognize() {
     setTimeout(() => { try { r.stop(); } catch (e) {} }, 7000);
   });
 }
+const NAMES = ['苏涵', '王经理', '林先生', '李工', '老张', '小王', '小陈', '小徐', '老刘', '小李', '老王'];
 function scoreLine(x, alts) {
-  const tgt = normZh(x.zh); let best = { s: -1, ok: [] };
-  (alts || []).forEach(a => { const ok = lcsMask(tgt, normZh(a).replace(/二/g, '二')); const t2 = tgt.replace(/两/g, '二'); const s = ok.filter(Boolean).length / (t2.length || 1); if (s > best.s) best = { s, ok, heard: a }; });
+  const tgt = normZh(x.zh), skip = new Array(tgt.length).fill(false);
+  NAMES.forEach(n => { let k = tgt.indexOf(n); while (k >= 0) { for (let j = k; j < k + n.length; j++) skip[j] = true; k = tgt.indexOf(n, k + 1); } });
+  let best = { s: -1, ok: [] };
+  (alts || []).forEach(a => { const heard = normZh(a); let ok = lcsMask(tgt, heard); ok = ok.map((v, j) => v || skip[j]); const cnt = tgt.length - skip.filter(Boolean).length || 1;
+    const s = ok.filter((v, j) => v && !skip[j]).length / cnt; if (s > best.s) best = { s, ok, heard: a }; });
   return best;
 }
 const WRX = /[A-Za-zāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜüÀ-ž']+/g;
@@ -96,7 +111,7 @@ function lineCard(l, x, i, cur) {
   const s = ST().set, p = (ST().p[l.id] || {})[i] || {}, mode = ST().mode, isCur = i === cur;
   const hidePy = isCur && (mode === 'dict' || (mode === 'shadow' && s.blind && !p._rev));
   const face = x.w && FACES.has(x.w) ? '<img src="bk/faces/' + x.w + '.jpg" alt="">' : '<span>' + (x.w ? esc((WHO[x.w] || x.w)[0]) : ard(i + 1)) + '</span>';
-  const badges = (x.n || []).map(k => '<button class="sh-nb" data-shnote="' + i + ':' + k + '">💡 ' + esc(SD.notes[k].k) + '</button>').join('');
+  const badges = (x.n || []).map(k => '<button class="sh-nb" data-shnote="' + i + ':' + k + '">💡 <b dir="ltr">' + esc(SD.notes[k].py) + '</b> ' + esc(SD.notes[k].m.split(' / ')[0]) + '</button>').join('');
   let body = '';
   if (hidePy) body = '<div class="sh-py sh-hid">' + (mode === 'dict' ? '✍️ اسمع واكتب بالبنيين' : '🙈 مخفي — اسمع وردّد بدون ما تشوف') + '</div>';
   else if (mode === 'fill' && isCur && x.tk && x.tk.length > 2) { const b = blankOf(x); body = '<div class="sh-py">' + weave(x.py, (k, m) => k === b ? '<span class="sh-blank">' + (p._fillOk ? esc(m) : '＿＿＿') + '</span>' : esc(m)) + '</div>'; }
@@ -172,7 +187,7 @@ async function playAll() {
   for (let i = s.i; i < l.lines.length && !stopReq; i++) {
     s.i = i; document.querySelectorAll('.sh-line.cur').forEach(e => e.classList.remove('cur')); const el = $q('#shL' + i); if (el) { el.classList.add('cur'); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
     const dur = await play(l.lines[i].zh); if (stopReq) break;
-    if (s.mode === 'shadow' && s.loop) { await wait(250); beep(); const u = await record(Math.min(9, dur * 1.45 + .8), i); if (stopReq) break; if (u) { markShadow(l, i); await wait(200); await playMine(i); } await wait(400); }
+    if (s.mode === 'shadow' && s.loop) { await wait(250); beep(); const u = await record(Math.min(9, dur * 1.5 + 1), i); if (stopReq) break; if (u) { markShadow(l, i); await wait(200); await playMine(i); } await wait(400); }
     else await wait(s.mode === 'listen' ? 700 : 400);
   }
   seqOn = false; save(); rerender(true);
@@ -189,8 +204,11 @@ document.addEventListener('click', async e => {
   const st = t.closest('[data-shset]'); if (st) { const k = st.dataset.shset, s = ST(); if (k === 'loop' || k === 'blind') s[k] = !s[k]; else s.set[k] = !s.set[k]; if (k === 'blind') s.set.blind = s.blind; save(); rerender(true); return; }
   const nb = t.closest('[data-shnote]'); if (nb) { e.stopPropagation(); const [i, k] = nb.dataset.shnote.split(':').map(Number), N = SD.notes[k], box = $q('#shN' + i);
     if (box.dataset.k == k && box.innerHTML) { box.innerHTML = ''; box.dataset.k = ''; return; }
-    box.dataset.k = k; box.innerHTML = '<div class="sh-nt"><div class="h"><b>' + esc(N.k) + '</b> <span dir="ltr">' + esc(N.py) + '</span> = ' + esc(N.m) + '</div><div class="u">📍 <b>وين تستخدمها:</b> ' + esc(N.use) + '</div><button class="ex" data-shex="' + esc(N.ex[0]) + '">🔊 <span dir="ltr">' + esc(N.ex[0]) + '</span> — ' + esc(N.ex[1]) + '</button></div>'; return; }
-  const ex = t.closest('[data-shex]'); if (ex) { const N = SD.notes.find(n => n.ex[0] === ex.dataset.shex); if (N) play(N.zh); return; }
+    box.dataset.k = k; const ss = ST().set;
+    box.innerHTML = '<div class="sh-nt"><div class="nh"><span class="np" dir="ltr">' + esc(N.py) + '</span><span class="nz">' + esc(N.k) + '</span><span class="nm">' + esc(N.m) + '</span></div>' +
+      '<div class="nu"><b>📍 متى تستخدمها؟</b><span>' + esc(N.use) + '</span></div><div class="nl">أمثلة — اضغط تسمع:</div>' +
+      N.ex.map((e2, j) => '<button class="nx" data-shex="' + k + ':' + j + '"><i>🔊</i><div><div class="p" dir="ltr">' + esc(e2.py) + '</div>' + (ss.fs && e2.f ? '<div class="f">' + fsH(e2.f) + '</div>' : '') + (ss.hz ? '<div class="z" dir="ltr">' + esc(e2.zh) + '</div>' : '') + '<div class="a">' + esc(e2.ar) + '</div></div></button>').join('') + '</div>'; return; }
+  const ex = t.closest('[data-shex]'); if (ex) { const [k, j] = ex.dataset.shex.split(':').map(Number), e2 = SD.notes[k] && SD.notes[k].ex[j]; if (e2) { ex.classList.add('on'); await play(e2.zh); ex.classList.remove('on'); } return; }
   const fl = t.closest('[data-shfill]'); if (fl) { const l = L(), i = ST().i || 0, x = l.lines[i], b = blankOf(x), ok = fl.dataset.shfill.toLowerCase() === x.tk[b][0].toLowerCase(), p = prog(l.id, i);
     fl.classList.add(ok ? 'ok' : 'bad'); if (ok) { p._fillOk = 1; p._rev = 1; p.fl = (p.fl || 0) + 1; p.d = p.d || today(); save(); play(x.zh); setTimeout(() => rerender(true), 650); } else { const r = $q('#shRes'); if (r) r.innerHTML = '❌ مو هاي. اسمعها مرة ثانية.'; } return; }
   const a = t.closest('[data-sha]'); if (a) {
@@ -198,10 +216,15 @@ document.addEventListener('click', async e => {
     if (k === 'playall') return playAll();
     if (k === 'next') return setCur(i + 1); if (k === 'prev') return setCur(i - 1);
     if (k === 'native') { await play(x.zh); return; } if (k === 'slow') { await play(x.zh, .65); return; }
-    if (k === 'rec') { a.classList.add('on'); const dur = await play(x.zh); await wait(200); beep(); const u = await record(Math.min(9, dur * 1.45 + .8), i); a.classList.remove('on'); if (u) { markShadow(l, i); const p = prog(l.id, i); p._rev = 1; save(); rerender(true); await wait(150); await playMine(i); } return; }
-    if (k === 'mine') return playMine(i);
-    if (k === 'cmp') { await play(x.zh); await wait(250); await playMine(i); return; }
-    if (k === 'ai') { const r = $q('#shRes'); r.innerHTML = '🎙️ گولها هسه بصوت واضح…'; a.disabled = true; beep(); const alts = await recognize(); a.disabled = false;
+    if (k === 'rec') { if (a.classList.contains('on')) return; a.classList.add('on'); say2('🔊 اسمع الأصل…');
+      const dur = await play(x.zh); await wait(250); beep();
+      const u = await record(Math.min(9, dur * 1.5 + 1), i); a.classList.remove('on');
+      if (u) { markShadow(l, i); prog(l.id, i)._rev = 1; save(); enableMine(); say2('▶️ هذا صوتك…'); await wait(150); await playMine(i);
+        say2('✓ انحفظ تسجيلك. اضغط <b>🔁 قارن</b> تسمع الأصل وبعده صوتك' + (SR ? '، أو <b>🤖 قيّم نطقي</b>.' : '.')); }
+      return; }
+    if (k === 'mine') { say2('▶️ صوتك'); return playMine(i); }
+    if (k === 'cmp') { say2('🔊 الأصل…'); await play(x.zh); await wait(300); say2('▶️ وهذا صوتك…'); await playMine(i); say2('عيد التسجيل لحد ما يطابق اللحن.'); return; }
+    if (k === 'ai') { releaseMic(); const r = $q('#shRes'); r.innerHTML = '🎙️ گولها هسه بصوت واضح…'; a.disabled = true; beep(); const alts = await recognize(); a.disabled = false;
       if (!alts || alts.err) { r.innerHTML = 'التقييم الآلي ما اشتغل على هذا الجهاز' + (alts && alts.err ? ' (' + esc(alts.err) + ')' : '') + '. استعمل «قارن» وقيّم نفسك بالأذن.'; return; }
       if (!alts.length) { r.innerHTML = 'ما سمعت شي. قرّب الموبايل وعيدها.'; return; }
       const b = scoreLine(x, alts), p = prog(l.id, i); p._ok = b.ok; p._rev = 1; markShadow(l, i, b.s);
