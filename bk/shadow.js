@@ -11,7 +11,30 @@ const today = () => new Date().toISOString().slice(0, 10);
 const fsH = s => esc(s).replace(/\*(.+?)\*/g, '<b>$1</b>').replace(/_(.+?)_/g, '<span class="w">$1</span>').replace(/\{(.+?)\}/g, '<em>$1</em>');
 let SD = null; fetch('bk/shadow.json').then(r => r.json()).then(d => { SD = d; if (S.tab === 'shadow') render(); }).catch(() => {});
 const ST = () => { const b = K.ST ? K.ST() : (S.bk = S.bk || {}); b.sh = b.sh || {}; const s = b.sh; s.p = s.p || {}; s.set = Object.assign({ hz: false, fs: true, ar: true, rate: 1 }, s.set || {}); s.mode = s.mode || 'listen'; return s; };
-const L = () => SD && SD.lessons.find(l => l.id === ST().cur);
+/* ── درس «📒 قاموسي»: يتبني من الجمل المحفوظة (بنيين + معنى + ملاحظات «وين تستخدمها» للأفعال المهمة) ── */
+const EXCL = { '在': ['现在', '在于', '正在', '实在', '存在'], '会': ['开会', '会议', '一会儿', '机会', '社会', '会计'], '再': ['再见'], '要': ['重要', '需要', '主要', '要是', '只要'], '想': ['想法', '理想'], '有': ['没有', '有点', '有些', '有的'], '还': ['还是'], '别': ['别人', '特别', '分别', '区别', '告别'], '开': ['开始', '开会', '离开', '开心'], '关': ['关系', '没关系', '关心', '关于'], '几': ['几乎'], '来': ['起来', '后来', '原来', '出来', '回来', '未来'], '能': ['可能', '能力'], '了': ['了解', '为了', '除了'], '吧': ['酒吧'], '去': ['过去', '去年'], '一下': ['一下子'], '等': ['等等'], '让': [], '给': [], '拿': [] };
+function notesFor(zh) {
+  if (!SD || !SD.notes) return [];
+  const idx = SD.notes.map((n, i) => i).sort((a, b) => SD.notes[b].k.length - SD.notes[a].k.length), used = new Array(zh.length).fill(false), hit = [];
+  for (const i of idx) {
+    if (hit.length >= 2) break; const k = SD.notes[i].k; let p = zh.indexOf(k);
+    while (p >= 0) {
+      const ex = (EXCL[k] || []).some(w => { const o = w.indexOf(k); return o >= 0 && zh.substr(p - o, w.length) === w; });
+      if (!ex && !used.slice(p, p + k.length).some(Boolean)) { for (let j = p; j < p + k.length; j++) used[j] = true; hit.push([p, i]); break; }
+      p = zh.indexOf(k, p + 1);
+    }
+  }
+  return hit.sort((a, b) => a[0] - b[0]).map(h => h[1]);
+}
+let DLc = null;
+function DL() {
+  const B = window.BKDICT, v = B ? B.ver() : 0, items = B ? B.list() : [];
+  const sig = v + ':' + items.length + ':' + items.map(x => (x.py || '').length).join(',');
+  if (DLc && DLc.sig === sig) return DLc.l;
+  const l = { id: 'dict', g: 'dict', t: '📒 قاموسي', sub: 'جملك المحفوظة', lines: items.map(x => { const t = x.py && B.tk(x.py, x.zh); const o = { zh: x.zh, py: x.py || x.zh, ar: x.ar || '', n: notesFor(x.zh) }; if (t) o.tk = t; return o; }) };
+  DLc = { sig, l }; return l;
+}
+const L = () => { const c = ST().cur; if (c === 'dict') return DL(); return SD && SD.lessons.find(l => l.id === c); };
 const prog = (id, i) => { const p = ST().p; p[id] = p[id] || {}; return (p[id][i] = p[id][i] || {}); };
 const pct = l => { const p = ST().p[l.id] || {}; return Math.round(100 * l.lines.filter((x, i) => p[i] && p[i].s).length / l.lines.length); };
 const FACES = new Set(['chen', 'li', 'lin', 'mgr', 'suhan', 'wang', 'zhang']);
@@ -24,7 +47,10 @@ function clipUrl(zh) { if (!K.fnv) return null; const h = K.fnv(zh); return K.CL
 function play(zh, rate) {
   return new Promise(res => {
     const u = clipUrl(zh);
-    if (!u) { try { speechSynthesis.cancel(); const t = new SpeechSynthesisUtterance(zh); t.lang = 'zh-CN'; t.rate = (rate || 1) * .9; t.onend = () => res(1.5); speechSynthesis.speak(t); } catch (e) { res(1.5); } return; }
+    if (!u) { try { speechSynthesis.cancel(); const r0 = rate || ST().set.rate || 1, t = new SpeechSynthesisUtterance(zh), t0 = performance.now(); let fin = false;
+        const end = () => { if (fin) return; fin = true; res(Math.max(1.2, (performance.now() - t0) / 1000)); };
+        t.lang = 'zh-CN'; t.rate = r0 * .85; try { if (typeof VOICE !== 'undefined' && VOICE) t.voice = VOICE; } catch (e) {}
+        t.onend = end; t.onerror = end; speechSynthesis.speak(t); setTimeout(end, (normZh(zh).length * .38 / r0 + 1) * 1000 + 2500); } catch (e) { res(1.5); } return; }
     AU.onended = () => res(AU.duration || 1.5); AU.onerror = () => res(1.5);
     AU.src = u; AU.playbackRate = rate || ST().set.rate || 1; AU.play().catch(() => res(1.5));
   });
@@ -157,8 +183,14 @@ function library() {
   return '<div class="sh-hero"><div class="sh-hero-in"><b>🎙️ استوديو الشادونگ</b><span>اسمع الجملة، ردّدها بنفس اللحن والسرعة، وقارن صوتك بالأصل. بعدها إملاء بالبنيين وتمرين الفراغ.</span>' +
     '<div class="sh-stats"><span><b>' + ard(doneToday) + '</b> جملة اليوم</span><span><b>' + ard(Object.values(s.p).reduce((a, l) => a + Object.values(l).filter(x => x.s).length, 0)) + '</b> جملة ردّدتها</span></div></div>' +
     (last ? '<button class="sh-cont" data-shopen="' + last.id + '">كمّل: ' + esc(last.t) + ' ◀</button>' : '') + '</div>' +
-    '<div class="sh-how"><b>شلون تتمرّن؟</b><ol><li><b>📖 استماع:</b> شغّل الحوار كامل واقرا الترجمة.</li><li><b>🎙️ شادونگ:</b> جملة جملة: اسمع ← ردّد وسجّل ← قارن صوتك. كرّر لحد ما يطابق.</li><li><b>✍️ إملاء:</b> اسمع واكتب بالبنيين بدون ما تشوف.</li><li><b>🧩 فراغ:</b> اختار الكلمة الناقصة.</li></ol></div>' +
+    entries() + '<div class="sh-how"><b>شلون تتمرّن؟</b><ol><li><b>📖 استماع:</b> شغّل الحوار كامل واقرا الترجمة.</li><li><b>🎙️ شادونگ:</b> جملة جملة: اسمع ← ردّد وسجّل ← قارن صوتك. كرّر لحد ما يطابق.</li><li><b>✍️ إملاء:</b> اسمع واكتب بالبنيين بدون ما تشوف.</li><li><b>🧩 فراغ:</b> اختار الكلمة الناقصة.</li></ol></div>' +
     sec('book', '📚 حلقات الكتاب', 'نفس حوارات الدروس — ابدأ بيها') + sec('dlg', '🏗️ حوارات الموقع', 'مواقف قصيرة من الحزم') + sec('sent', '🗂️ جمل الحزم', 'جمل منفردة للتكرار السريع');
+}
+function entries() {
+  const n = window.BKDICT ? BKDICT.list().length : 0;
+  return '<div class="sh-ent"><div class="sh-dent"><div class="hd"><b class="em">📒</b><div><b>قاموسي · ' + ard(n) + ' جملة</b><small>' + (n ? 'جملك المحفوظة من الفيديوهات والقالب — تمرّن عليها هنا' : 'احفظ جمل من Language Reactor أو قالب الجملة') + '</small></div></div>' +
+    '<div class="act">' + (n ? '<button class="go" data-shopen="dict">🎙️ تمرّن عليها</button>' : '') + '<button data-tab="dict">📒 افتح القاموس</button></div></div>' +
+    '<button class="sh-card" data-tab="lr"><b class="em">🎧</b><div><b>مسار الاستماع</b><small>فيديوهات Language Reactor بالترتيب + زر الحفظ «📥 سوهان»</small></div><span class="pc">◀</span></button></div>';
 }
 function player(l) {
   const s = ST(), cur = s.i || 0, m = s.mode, p = pct(l);
@@ -173,7 +205,9 @@ function player(l) {
 }
 V.shadow = () => {
   if (!SD) return '<div class="note">⏳ تحميل الاستوديو…</div>';
-  const l = L(); return l ? player(l) : library();
+  const l = L();
+  if (l && l.id === 'dict') { const s = ST(); if (!l.lines.length) { s.cur = null; return library(); } if (s.i != null && s.i >= l.lines.length) s.i = l.lines.length - 1; }
+  return l ? player(l) : library();
 };
 function rerender(keepScroll) { const y = window.scrollY; render(); if (keepScroll) window.scrollTo(0, y); }
 function focusCur(smooth) { const el = $q('#shL' + (ST().i || 0)); if (el) el.scrollIntoView({ block: 'center', behavior: smooth ? 'smooth' : 'auto' }); }
@@ -244,6 +278,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target &&
 
 window.BKSH = {
   open(id) { const s = ST(); s.cur = id; s.i = null; s.mode = 'shadow'; save(); S.tab = 'shadow'; render(); window.scrollTo(0, 0); },
+  openAt(id, i, mode) { stopAudio(); const s = ST(); s.cur = id; s.i = i == null ? null : Math.max(0, i); s.mode = mode || 'shadow'; if (mode === 'listen' && !i) s.i = null; s.last = id; save(); S.tab = 'shadow'; render(); window.scrollTo(0, 0); if (s.i != null) setTimeout(() => focusCur(false), 30); },
   done(ep, since) { if (!SD) return false; const l = SD.lessons.find(x => x.id === 'b' + ep); if (!l) return false; const p = ST().p[l.id] || {}, s0 = since || today();
     return l.lines.filter((x, i) => p[i] && p[i].d && p[i].d >= s0).length >= Math.ceil(l.lines.length * .7); },
   stop: stopAudio

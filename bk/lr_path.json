@@ -1,0 +1,238 @@
+{
+ "v": 2,
+ "updated": "2026-12-28",
+ "method": [
+  "اسمع المقطع مرة كاملة بلا توقف وركّز على الصوت",
+  "الإيقاف التلقائي شغّال: اسمع الجملة ← S للإعادة ← ردّدها بصوت عالٍ بنفس النغمة مرتين أو ثلاثاً ← D للتالية",
+  "الكلمة الملوّنة = كلمة مهمة تتعلمها، والخط تحتها = كلمة تلفظها: أخضر فعل يومي، أصفر كلمة حشو ونَفَس، أزرق كلمة موقع وشغل",
+  "احفظ 3–5 جمل فقط بالليلة بزر R أو بزر 📥 سوهان حتى تنزل بقاموسك",
+  "الفيديو الطويل على ليلتين، والقصير (أقل من 6 دقائق) فيديوين بالليلة"
+ ],
+ "stages": [
+  {
+   "title": "المرحلة ١ · كلام طبيعي بطيء (HSK 1)",
+   "why": "مواقف حياة حقيقية بالصين بكلام عادي بطيء وترجمة صينية بشرية، وتبني أفعالك اليومية خطوة بخطوة",
+   "videos": [
+    {
+     "id": "itotH5HxZ-Y",
+     "ch": "Chinese For Real · Mike in China",
+     "title_zh": "在中国超市：12个简单对话",
+     "title_ar": "في سوبرماركت صيني: 12 حواراً سهلاً",
+     "min": 9,
+     "words": "HSK 1",
+     "focus": "ركّز على: 要 · 买 · 有 · 多少钱 · 吧"
+    },
+    {
+     "id": "Ii0PaFBON3Q",
+     "ch": "Chinese For Real · Mike in China",
+     "title_zh": "这是哪里？坐错公交车了",
+     "title_ar": "ركبتُ الباص الخطأ! «وين صرت؟»",
+     "min": 5,
+     "words": "HSK 1",
+     "focus": "ركّز على: 去 · 到 · 坐 · 哪里 · 怎么办"
+    },
+    {
+     "id": "W6R0NOuxax4",
+     "ch": "Chinese For Real · Mike in China",
+     "title_zh": "我没有钱！",
+     "title_ar": "ما عندي فلوس بالسوبرماركت!",
+     "min": 5,
+     "words": "HSK 1",
+     "focus": "ركّز على: 没有 · 哎呀 · 怎么办 · 可以"
+    },
+    {
+     "id": "puPqUNiAJds",
+     "ch": "Chinese For Real · Mike in China",
+     "title_zh": "都是鸡蛋！看不懂菜单",
+     "title_ar": "ما أعرف أقرأ قائمة الأكل!",
+     "min": 5,
+     "words": "HSK 1",
+     "focus": "ركّز على: 看 · 吃 · 这个 · 那个 · 都"
+    },
+    {
+     "id": "ale6dfyw7fY",
+     "ch": "HongCha红茶 Chinese",
+     "title_zh": "我在中国的早上",
+     "title_ar": "روتيني الصباحي بالصين",
+     "min": 10,
+     "words": "HSK 1-2",
+     "focus": "أفعال الصباح: 起床 · 洗 · 吃 · 喝 · 去上班"
+    },
+    {
+     "id": "wAeTl1-8FSg",
+     "ch": "Chinese For Real · Mike in China",
+     "title_zh": "在中国打车",
+     "title_ar": "ركوب التاكسي بالصين",
+     "min": 13,
+     "words": "HSK 1",
+     "focus": "ركّز على: 师傅 · 去 · 到 · 走 · 停 · 就是"
+    },
+    {
+     "id": "NcamqCX4j-E",
+     "ch": "Chinese For Real · Mike in China",
+     "title_zh": "跟朋友一起吃午饭",
+     "title_ar": "غداء مع صديق",
+     "min": 13,
+     "words": "HSK 1",
+     "focus": "ركّز على: 想 · 吃 · 喝 · 吧 · 呢 · 啊"
+    },
+    {
+     "id": "FkRy4syQbI8",
+     "ch": "HongCha红茶 Chinese",
+     "title_zh": "在中国洗碗、洗衣服",
+     "title_ar": "غسل الصحون والملابس",
+     "min": 22,
+     "words": "HSK 1-2",
+     "focus": "أفعال اليد: 洗 · 放 · 拿 · 用 · 开 · 关"
+    },
+    {
+     "id": "91ddTKl_n0k",
+     "ch": "Chinese For Real · Mike in China",
+     "title_zh": "一个叫Happy的同学",
+     "title_ar": "زميل اسمه Happy: تعارف",
+     "min": 13,
+     "words": "HSK 1",
+     "focus": "ركّز على: 叫 · 认识 · 是 · 也 · 对"
+    },
+    {
+     "id": "GlpqgckLeAQ",
+     "ch": "Chinese For Real · Mike in China",
+     "title_zh": "在中国市场讲价",
+     "title_ar": "المساومة بالسوق",
+     "min": 13,
+     "words": "HSK 1",
+     "focus": "ركّز على: 太贵了 · 便宜一点 · 行 · 好的 · 算了"
+    }
+   ]
+  },
+  {
+   "title": "المرحلة ٢ · الحياة اليومية ويوم الشغل",
+   "why": "نفس الكلمات لكن بسرعة أقرب للحقيقة، مع مشاعر وأعذار ويوم عمل كامل وكلمات حشو طبيعية",
+   "videos": [
+    {
+     "id": "-Yh50-fkSLg",
+     "ch": "Chinese For Real · Mike in China",
+     "title_zh": "我们吵架了：谁说对不起？",
+     "title_ar": "تخاصمنا: منو يعتذر؟",
+     "min": 11,
+     "words": "HSK 1",
+     "focus": "ركّز على: 对不起 · 没关系 · 不好意思 · 嗯 · 哎"
+    },
+    {
+     "id": "YV1ilS39OM8",
+     "ch": "Chinese For Real · Mike in China",
+     "title_zh": "一天不说「不」",
+     "title_ar": "يوم كامل بدون «لا»",
+     "min": 18,
+     "words": "HSK 1",
+     "focus": "ركّز على: 可以 · 行 · 好的 · 没问题 · 吧"
+    },
+    {
+     "id": "0beN8YE-dBs",
+     "ch": "Chinese For Real · Mike in China",
+     "title_zh": "休息日也不能休息！",
+     "title_ar": "يوم إجازة بلا راحة!",
+     "min": 13,
+     "words": "HSK 1",
+     "focus": "ركّز على: 休息 · 帮 · 等 · 一下 · 马上"
+    },
+    {
+     "id": "1Zh9-AVACAI",
+     "ch": "Zhangkai Chinese",
+     "title_zh": "我的一天：用中文说时间",
+     "title_ar": "يومي بالساعة: أوقات الدوام",
+     "min": 20,
+     "words": "HSK 1-2",
+     "focus": "ركّز على: 几点 · 点半 · 然后 · 以后 · 上班"
+    },
+    {
+     "id": "NcPWRc9jGQY",
+     "ch": "HongCha红茶 Chinese",
+     "title_zh": "身体部位怎么说",
+     "title_ar": "أعضاء الجسم: للإصابات والسلامة",
+     "min": 12,
+     "words": "HSK 1-2",
+     "focus": "ركّز على: 疼 · 手 · 头 · 脚 · 小心"
+    },
+    {
+     "id": "raDXUQGby80",
+     "ch": "ZhuYong Chinese Show",
+     "title_zh": "真实深圳通勤纪录",
+     "title_ar": "يوم تنقّل حقيقي بشنجن",
+     "min": 17,
+     "words": "HSK 2-3",
+     "focus": "كلام عفوي: 然后 · 就是 · 那个 · 其实"
+    },
+    {
+     "id": "wjWNNhzWJDU",
+     "ch": "ZhuYong Chinese Show",
+     "title_zh": "中国人上班到下班的全过程",
+     "title_ar": "يوم عمل صيني من الدوام للانصراف",
+     "min": 19,
+     "words": "HSK 2-3",
+     "focus": "ركّز على: 上班 · 下班 · 开会 · 加班 · 领导"
+    },
+    {
+     "id": "zusyotheoyA",
+     "ch": "ZhuYong Chinese Show",
+     "title_zh": "中国公司怎么对待员工？",
+     "title_ar": "كيف تعامل الشركات الصينية موظفيها؟",
+     "min": 18,
+     "words": "HSK 3",
+     "focus": "ركّز على: 老板 · 工资 · 休息 · 员工 · 其实"
+    }
+   ]
+  },
+  {
+   "title": "المرحلة ٣ · سوالف حقيقية وثقافة الشغل",
+   "why": "حوار عفوي بين صينيين بكل الحشو واللهجة: هنا تتعود على الأذن الحقيقية وثقافة الشغل مع المشرفين",
+   "videos": [
+    {
+     "id": "NhtD-UpYZjQ",
+     "ch": "Real Talk Mandarin with Peipei",
+     "title_zh": "在中国上班到底什么样？996、办公室政治",
+     "title_ar": "شلون الشغل بالصين؟ 996 وسياسة المكتب",
+     "min": 18,
+     "words": "HSK 3-4",
+     "focus": "ركّز على: 加班 · 领导 · 同事 · 压力 · 就是说"
+    },
+    {
+     "id": "OVnsrpenrdk",
+     "ch": "Real Talk Mandarin with Peipei",
+     "title_zh": "12个表达真实情绪的句子",
+     "title_ar": "12 عبارة للمشاعر الحقيقية",
+     "min": 11,
+     "words": "HSK 3",
+     "focus": "ركّز على: 哎呀 · 真的假的 · 太好了 · 烦死了"
+    },
+    {
+     "id": "0MI--YI5j28",
+     "ch": "Real Talk Mandarin with Peipei",
+     "title_zh": "在中国工作的潜规则",
+     "title_ar": "القواعد غير المكتوبة للشغل بالصين",
+     "min": 29,
+     "words": "HSK 4",
+     "focus": "ركّز على: 面子 · 关系 · 老板 · 客气 · 那个"
+    },
+    {
+     "id": "xzeWAD2R8CM",
+     "ch": "听俩北京姑娘闲聊",
+     "title_zh": "人情、关系、人脉",
+     "title_ar": "المعارف والعلاقات بالمجتمع الصيني",
+     "min": 22,
+     "words": "HSK 4-5",
+     "focus": "لهجة بكين: 儿 · 那个 · 就是 · 然后 · 对对对"
+    },
+    {
+     "id": "np1Si3C6Mu8",
+     "ch": "听俩北京姑娘闲聊",
+     "title_zh": "借钱这件事",
+     "title_ar": "موضوع السلف والدَّين",
+     "min": 24,
+     "words": "HSK 4-5",
+     "focus": "ركّز على: 借 · 还 · 不好意思 · 吧 · 嘛"
+    }
+   ]
+  }
+ ]
+}
