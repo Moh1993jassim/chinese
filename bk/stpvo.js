@@ -545,7 +545,7 @@ function output(st, hz, ch) {
     '<button data-stx="say" title="اسمع">🔊<span>اسمع</span></button><button data-stx="seq" title="خانة خانة">🧩<span>خانة خانة</span></button><button data-stx="nat" title="مثل الصينيين">🇨🇳<span>مثل الصينيين</span></button>' +
     '<button data-stx="rec" title="قلها">🎙️<span>قلها</span></button>' +
     (ch ? '' : '<button data-stx="keep" title="احفظ">💾<span>احفظ</span></button><button data-stx="rand" title="عشوائية">🎲<span>غيرها</span></button>') +
-    '</div><div class="stp-rec" id="stpRec" hidden></div>' + savedBox() + res +
+    '</div><div class="stp-spd"><span>🎚️ السرعة</span><input type="range" id="stpSpd" min="0.6" max="1.5" step="0.05" value="' + (+S.spd || 1) + '"><b id="stpSpdV">×' + ard(String(+S.spd || 1).replace('.', '٫')) + '</b></div><div class="stp-rec" id="stpRec" hidden></div>' + savedBox() + res +
     (v.met && !ch ? '<div class="stp-met"><span>📖 مرّت بدروسك · ' + esc(ard(v.met.lab)) + '</span><button data-stx="met">🔊</button><b dir="ltr">' + esc(v.met.py) + '</b><small>' + esc(v.met.ar) + '</small></div>' : '') +
     '</div>';
 }
@@ -734,7 +734,7 @@ document.addEventListener('click', e => {
   if (a === 'mine') { if (MINE) { stopP(); playUrl(MINE, 1); } return; }
   if (a === 'cmp') { if (RECTGT && MINE) { stopP(); (async () => { await playFull(RECTGT.zh, RECTGT.tk, 1, RECTGT.scope, RECTGT.st); await new Promise(r => setTimeout(r, 300)); await playUrl(MINE, 1); })(); } return; }
   if (a === 'ai') { aiScore(); return; }
-  if (a === 'seq') { speak(.95, true); return; }
+  if (a === 'seq') { speak((+S.spd || 1) * .95, true); return; }
   if (a === 'sayx') { e.stopPropagation(); e.preventDefault(); try { window.say(b.dataset.z, .9); } catch (x) {} return; }
   if (a === 'open') {
     if (!D) return;
@@ -757,7 +757,7 @@ document.addEventListener('click', e => {
   }
   if (a === 'hz') { s.hz = !s.hz; save(); render(); return; }
   if (a === 'mode') { s.mode = k; UI.sheet = null; UI.bad = null; UI.res = null; if (k === 'ch' && !s.ch) newChallenge(); save(); render(); return; }
-  if (a === 'say') { speak(1); return; }
+  if (a === 'say') { speak(+S.spd || 1); return; }
   if (a === 'slow') { speak(.7); return; }
   if (a === 'nat') { if (!UI.natOn) { UI.natOn = true; render(); } speak(1.22); return; }
   if (a === 'lonat') { const e = EX[LO().k]; if (e) { stopP(); playFull(e.zh, e.tk, 1.22, null, false); } return; }
@@ -779,6 +779,7 @@ document.addEventListener('click', e => {
   if (a === 'next') { newChallenge(); render(); return; }
 });
 document.addEventListener('input', e => {
+  if (e.target && e.target.id === 'stpSpd') { S.spd = +e.target.value; save(); try { AU2.playbackRate = S.spd; } catch (x) {} const l = $q('#stpSpdV'); if (l) l.textContent = '×' + ard(String(S.spd).replace('.', '٫')); return; }
   if (e.target && e.target.id === 'stpFind') { UI.find = e.target.value; const bd = $q('#stpBody'); if (bd) bd.innerHTML = sheetBody('v'); }
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && UI.sheet && S.tab === 'stpvo') { UI.sheet = null; render(); } });
