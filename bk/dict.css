@@ -123,3 +123,4 @@ body.light .lr-v{border-color:var(--line)}
 .lr-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
 .lr-tx>b{font-size:14.5px;line-height:1.5}
 .lr-open{flex:0 0 auto;width:38px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:rgba(255,107,107,.16);border:1px solid rgba(255,107,107,.45);color:var(--txt);text-decoration:none;font-size:15px}
+.dc-more{width:100%;margin:4px 0 8px;padding:10px;border-radius:12px;background:var(--card);border:1px dashed var(--line2);color:var(--mut);font-weight:600}

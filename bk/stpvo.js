@@ -16,7 +16,8 @@ const tst = m => { try { toast(m); } catch (e) {} };
 const $q = s => document.querySelector(s);
 
 let D = null; const M = {};
-fetch('bk/stpvo.json', { cache: 'no-cache' }).then(r => r.json()).then(d => { D = d; idx(); ready(); if (S.tab === 'stpvo') render(); }).catch(() => {});
+let ldD = false;
+const loadD = () => { if (ldD) return; ldD = true; fetch('bk/stpvo.json', { cache: 'no-cache' }).then(r => r.json()).then(d => { D = d; idx(); ready(); if (S.tab === 'stpvo') render(); }).catch(() => { ldD = false; }); fetch('bk/stpvo_nb.json', { cache: 'no-cache' }).then(r => r.json()).then(d => { NB = d; ready(); if (S.tab === 'stpvo') render(); }).catch(() => {}); };
 function idx() {
   const map = a => { const o = {}; a.forEach(x => o[x.id] = x); return o; };
   M.v = map(D.verbs); M.o = map(D.obj); M.p = map(D.places); M.t = map(D.times); M.s = map(D.subj.concat(D.things));
@@ -556,7 +557,7 @@ function stats() {
 }
 
 V.stpvo = () => {
-  if (!D) return '<div class="empty"><b>🧱</b>جاري تحميل القالب…</div>';
+  if (!D) { loadD(); return '<div class="empty"><b>🧱</b>جاري تحميل القالب…</div>'; }
   const s = ST(); if (!s.v2) { s.v2 = 1; s.mode = 'nb'; }
   const st = cur(), ch = s.mode === 'ch', md = s.mode;
   const MD = [['nb', '📓', 'الدفتر'], ['build', '🧱', 'ابنِ'], ['lo', '🎧', 'اسمع ورتّب'], ['ch', '🎯', 'تحدّي']];
@@ -787,7 +788,6 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && UI.sheet &
 /* ══════════ v2 · الدفتر + اسمع ورتّب + صوت mp3 يشتغل بالآيفون + تسجيل صوتك ══════════ */
 let NB = null, EX = {}, POOL = [];
 const natLine = tk => tk.filter(t => !t.punct).map(t => { const f = NB && NB.fs && NB.fs[String(t.zh).replace(/[，。？！…,\s]/g, '')]; try { return f ? (window.BK && BK.fsH ? BK.fsH(f) : esc(f)) : esc(t.py); } catch (e) { return esc(t.py); } }).join(' ');
-fetch('bk/stpvo_nb.json', { cache: 'no-cache' }).then(r => r.json()).then(d => { NB = d; ready(); if (S.tab === 'stpvo') render(); }).catch(() => {});
 function ready() { if (!D || !NB) return; buildEX(); }
 const T_ = t => Array.isArray(t) ? { zh: t[0], py: t[1], r: t[2] } : t;
 function buildEX() {

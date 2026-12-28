@@ -69,10 +69,11 @@ function flush() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (
 
 /* ═════════ البنيين ═════════ */
 let WORDS = null, WMAX = 1;
-fetch('bk/shadow.json').then(r => r.json()).then(d => {
+let wLoad = false;
+const loadWords = () => { if (wLoad) return; wLoad = true; fetch('bk/shadow.json').then(r => r.json()).then(d => {
   WORDS = new Set();
   d.lessons.forEach(l => l.lines.forEach(x => { const hz = (x.zh.match(CJG) || []); (x.tk || []).forEach(t => { const w = hz.slice(t[2], t[3]).join(''); if (w.length > 1 && w.length < 7) { WORDS.add(w); WMAX = Math.max(WMAX, w.length); } }); }));
-}).catch(() => { WORDS = new Set(); });
+}).catch(() => { WORDS = new Set(); }); };
 const PUN = { '，': ',', '。': '.', '？': '?', '！': '!', '：': ':', '；': ';', '、': ',', '“': '"', '”': '"', '（': '(', '）': ')', '…': '…', '～': '~' };
 const ER_KEEP = /^(儿子|儿童|女儿|婴儿|孤儿|幼儿|儿科|儿女)/;
 function genPy(zh) {
@@ -108,7 +109,7 @@ function genPy(zh) {
   return out.replace(/\s+([,.?!:;)])/g, '$1').trim();
 }
 function fillPy(it) {
-  lib('py').then(() => { const t = setInterval(() => { if (WORDS) { clearInterval(t); const x = D().items.find(y => y.id === it.id); if (x && !x.py) { x.py = genPy(x.zh); save(); bump(); if (S.tab === 'dict' || S.tab === 'shadow') keepRender(); } } }, 60); }).catch(() => {});
+  loadWords(); lib('py').then(() => { const t = setInterval(() => { if (WORDS) { clearInterval(t); const x = D().items.find(y => y.id === it.id); if (x && !x.py) { x.py = genPy(x.zh); save(); bump(); if (S.tab === 'dict' || S.tab === 'shadow') keepRender(); } } }, 60); }).catch(() => {});
 }
 /* تقسيم البنيين لمقاطع (للإملاء والتلوين بالاستوديو) */
 const INI = new Set(['b', 'p', 'm', 'f', 'd', 't', 'n', 'l', 'g', 'k', 'h', 'j', 'q', 'x', 'zh', 'ch', 'sh', 'r', 'z', 'c', 's', 'y', 'w']);
@@ -273,7 +274,9 @@ function itemCard(x, pos) {
     '<button data-dc="edit" data-id="' + x.id + '" title="تعديل">✏️</button>' +
     '<button class="dc-del' + (DEL === x.id ? ' sure' : '') + '" data-dc="del" data-id="' + x.id + '">' + (DEL === x.id ? 'متأكد؟ 🗑' : '🗑') + '</button></div></div>';
 }
+let DCLIM = 60;
 V.dict = () => {
+  loadWords();
   const d = D(), set = d.set, items = d.items, shown = [];
   items.forEach((x, i) => { if (match(x, set)) shown.push([x, i + 1]); });
   const cnt = k => items.filter(x => (x.src || 'manual') === k).length, fresh = items.filter(x => x.n > d.sent).length;
@@ -300,7 +303,7 @@ V.dict = () => {
       '<div class="dc-chips">' + chips.map(c => '<button class="' + (set.src === c[0] ? 'on' : '') + '" data-dc="src" data-v="' + c[0] + '">' + esc(c[1]) + ' <i>' + ard(c[2]) + '</i></button>').join('') +
       '<span class="sp"></span>' + TAGS.map(t => '<button class="tg' + (set.tag === t[0] ? ' on' : '') + '" data-dc="ftag" data-v="' + t[0] + '" title="' + t[2] + '">' + t[1] + '</button>').join('') +
       '<button class="' + (set.hz ? 'on' : '') + '" data-dc="hz">汉字</button></div></div>' : '') +
-    (items.length ? (shown.length ? '<div class="dc-list">' + shown.map(p => itemCard(p[0], p[1])).join('') + '</div>' : '<div class="note">ماكو نتيجة بهالفلتر.</div>')
+    (items.length ? (shown.length ? (shown.length > DCLIM ? '<button class="dc-more" data-dc="more">⬆️ اعرض ' + ard(Math.min(60, shown.length - DCLIM)) + ' جملة أقدم (عندك ' + ard(shown.length) + ')</button>' : '') + '<div class="dc-list">' + shown.slice(Math.max(0, shown.length - DCLIM)).map(p => itemCard(p[0], p[1])).join('') + '</div>' : '<div class="note">ماكو نتيجة بهالفلتر.</div>')
       : '<div class="dc-empty"><b>📒</b>القاموس فارغ. احفظ أول جملة من فيديو بزر «📥 سوهان»، أو من «قالب الجملة»، أو أضفها بيدك.</div>');
 };
 
@@ -373,6 +376,7 @@ document.addEventListener('click', async e => {
   const lrd = t.closest('[data-lrdone]'); if (lrd) { const ls = LS(), id = lrd.dataset.lrdone; if (ls.done[id]) delete ls.done[id]; else ls.done[id] = new Date().toISOString().slice(0, 10); save(); keepRender(); return; }
   const b = t.closest('[data-dc]'); if (!b) { if (DEL && !t.closest('.dc-del')) { DEL = null; if (S.tab === 'dict') keepRender(); } return; }
   const k = b.dataset.dc, d = D(), id = b.dataset.id, it = id && d.items.find(x => x.id === id);
+  if (k === 'more') { DCLIM += 60; render(); return; }
   if (k !== 'del' && DEL) DEL = null;
   if (k === 'say' && it) return speak(it.zh);
   if (k === 'slow' && it) return speak(it.zh, .6);

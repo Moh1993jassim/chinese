@@ -312,8 +312,8 @@ window.nav = function () {
   $q('#nav').innerHTML = MAIN.map(m => '<button class="nb bk-nb' + (cur === m[0] ? ' on' : '') + '" data-tab="' + m[0] + '"><b>' + m[1] + '</b>' + m[2] + (m[0] === 'home' && dot ? '<span class="dot">' + dot + '</span>' : '') + '</button>').join('');
 };
 V.more = () => {
-  const items = [['daftar', '📔', 'دفتر المواقف', '١٠ صفحات للحفظ'], ['stpvo', '🧱', 'قالب الجملة', 'STPVO · ابنِ جملتك'], ['dict', '📒', 'قاموسي', 'جملك المحفوظة'], ['lr', '🎧', 'مسار الاستماع', 'Language Reactor'], ['boards', '🧩', 'اللوحات', 'لوحات الذاكرة'], ['plan', '📅', 'الخطة كاملة', '٤٢ يوماً'], ['scenes', '🎬', 'المواقف', 'حوارات بالصوت'], ['book', '📖', 'الكتاب', 'الدروس كمرجع']].concat(
-    TABS.filter(t => !['home', 'teach', 'book', 'boards', 'scenes', 'path', 'more', 'talk', 'plan', 'listen', 'game', 'shadow', 'stpvo', 'dict', 'lr', 'daftar'].includes(t[0])).map(t => [t[0], t[1], t[2], '']));
+  const items = [['daftar', '📔', 'دفتر المواقف', 'سنة كاملة · ٤٨ صفحة'], ['offline', '📶', 'بدون إنترنت', 'نزّل الأصوات'], ['stpvo', '🧱', 'قالب الجملة', 'STPVO · ابنِ جملتك'], ['dict', '📒', 'قاموسي', 'جملك المحفوظة'], ['lr', '🎧', 'مسار الاستماع', 'Language Reactor'], ['boards', '🧩', 'اللوحات', 'لوحات الذاكرة'], ['plan', '📅', 'الخطة كاملة', '٤٢ يوماً'], ['scenes', '🎬', 'المواقف', 'حوارات بالصوت'], ['book', '📖', 'الكتاب', 'الدروس كمرجع']].concat(
+    TABS.filter(t => !['home', 'teach', 'book', 'boards', 'scenes', 'path', 'more', 'talk', 'plan', 'listen', 'game', 'shadow', 'stpvo', 'dict', 'lr', 'daftar', 'offline'].includes(t[0])).map(t => [t[0], t[1], t[2], '']));
   return '<h2 class="sec">☰ كل الأقسام</h2><div class="bk-more">' + items.map(t => '<button data-tab="' + t[0] + '"><b>' + t[1] + '</b><span>' + E(t[2]) + '</span>' + (t[3] ? '<small>' + E(t[3]) + '</small>' : '') + '</button>').join('') + '</div>' +
     '<div class="note" style="margin-top:12px">الأقسام القديمة (الشبكات، المفردات، الإنقاذ…) باقية هنا كمراجع، والخطة اليومية تمشي من «اليوم».</div>';
 };

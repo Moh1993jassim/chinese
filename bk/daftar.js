@@ -11,7 +11,8 @@ const tst = m => { try { toast(m); } catch (e) {} };
 const BOX = [1, 3, 7, 15, 30, 60];
 const SHORT = { me: 'سوهان', zh: 'جانغ', dz: 'الرئيس', xw: 'وانغ', li: 'لي' };
 let DF = null;
-fetch('bk/daftar.json', { cache: 'no-cache' }).then(r => r.json()).then(d => { DF = d; mkFlat(); if (S.tab === 'daftar') render(); }).catch(() => {});
+let loading = false;
+const loadDF = () => { if (DF || loading) return; loading = true; fetch('bk/daftar.json', { cache: 'no-cache' }).then(r => r.json()).then(d => { DF = d; mkFlat(); if (S.tab === 'daftar') render(); }).catch(() => { loading = false; }); };
 if (window.TABS && !TABS.some(t => t[0] === 'daftar')) TABS.push(['daftar', '📔', 'دفتر المواقف']);
 const ST = () => { const s = S.df = S.df || {}; if (!s.v2) { s.v2 = 1; s.pg = -1; } s.pg = s.pg == null ? -1 : s.pg; s.m = s.m || {}; s.hide = s.hide || 0; s.hz = !!s.hz; return s; };
 let FLAT = [];
@@ -166,15 +167,16 @@ function cover() {
     '<div class="df-year"><b>🗓️ خريطة السنة</b><div class="g">' + DF.months.map(M => { const fi = FLAT.findIndex(f => f.M === M);
       return '<button class="mo' + (M.m === cm ? ' now' : '') + '" data-dfx="pg" data-k="' + fi + '"><span class="em">' + M.em + '</span><b>' + esc(M.ar) + '</b><small>' + esc(M.t) + '</small><i class="brush">' + esc(M.zh) + '</i><span class="dots">' +
         M.pages.concat([M.chant]).map(id => '<i class="d' + dot(id) + '"></i>').join('') + '</span>' + (M.m === cm ? '<em class="tag">هذا الشهر</em>' : '') + '</button>'; }).join('') + '</div></div>' +
+    (window.BKOFF ? BKOFF.mini() : '') +
     '<div class="df-how"><b>📆 أسبوعك (١٥–٢٠ دقيقة باليوم)</b>' + DF.week.map(w => '<p>' + esc(w) + '</p>').join('') + '<p class="mut">كل شهر ترفع السرعة شوية: من ×٠٫٨٥ بيناير لحد ×١٫٣ بديسمبر، لحد ما توصل لسرعتهم.</p></div>' +
     '<div class="df-note y song cov"><b>🎤 أغنية السنة</b><button data-dfx="song"><span class="zh">' + esc(DF.song.zh) + '</span><em dir="ltr">' + esc(DF.song.py) + ' · ' + esc(DF.song.who) + '</em><small>' + esc(DF.song.ar) + '</small><span class="lnk">▶ افتحها بيوتيوب ويا Language Reactor</span></button></div>';
 }
 V.daftar = () => {
-  if (!DF || !FLAT.length) return '<div class="empty"><b>📔</b>جاري فتح الدفتر…</div>';
+  if (!DF || !FLAT.length) { loadDF(); return '<div class="empty"><b>📔</b>جاري فتح الدفتر…</div>'; }
   const s = ST(), fi = Math.max(-1, Math.min(FLAT.length - 1, s.pg));
   const h = '<div class="df"><div class="df-hd"><div><h2>📔 دفتر المواقف</h2><small>情景本 · سنة كاملة من حوارات الموقع</small></div><button class="df-hz' + (s.hz ? ' on' : '') + '" data-dfx="hz">汉字</button></div>' +
     (fi < 0 ? cover() : pageHTML(fi)) + '</div>';
-  setTimeout(() => { UI.anim = ''; const p = $q('#dfPaper'); if (p) bindSwipe(p); }, 0);
+  setTimeout(() => { UI.anim = ''; const p = $q('#dfPaper'); if (p) bindSwipe(p); if (fi >= 0) warmPage(fi); }, 0);
   return h;
 };
 function turn(to) {
@@ -245,6 +247,11 @@ async function rpStep(P) {
   const r = UI.rp; if (!r) return; const L = P.lines[r.i];
   if (!L) { rpMsg(rpHTML(P)); return; }
   if (L.w !== 'me') { await playLine(P, r.i); if (UI.rp === r && P.lines[r.i] === L) { r.i++; render(); rpStep(P); } }
+}
+function warmPage(fi) {
+  if (!window.BKOFF || !window.BK || !BK.CLIPS) return; const out = [], add = z => { [z, String(z).replace(NP, '')].forEach(x => { const h = BK.fnv(x); if (BK.CLIPS.has(h)) out.push('bk/a/' + h + '.mp3'); }); };
+  [fi, fi + 1].forEach(i => { const f = FLAT[i]; if (!f) return; if (f.t === 'c') { const C = DF.chants[f.id]; if (C.audio) out.push(C.audio); C.lines.forEach(l => add(l.zh)); return; } const P = DF.pages[f.id]; P.lines.forEach(l => { add(l.zh); l.ch.forEach(c => add(c[0])); }); });
+  BKOFF.warm([...new Set(out)]);
 }
 window.BKDF = { open: i => { ST().pg = i == null ? -1 : i; save(); go('daftar'); } };
 })();
