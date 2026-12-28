@@ -535,13 +535,14 @@ function output(st, hz, ch) {
   const res = UI.res ? '<div class="stp-res ' + (UI.res.s >= .8 ? 'ok' : UI.res.s >= .5 ? 'mid' : 'no') + '">' + esc(UI.res.msg) + '</div>' : '';
   return '<div class="stp-out' + (UI.anim === 'out' ? ' pop' : '') + '">' +
     '<div class="stp-py" dir="ltr">' + pyHTML(tk) + '</div>' +
+    (UI.natOn ? '<div class="stp-nat">🇨🇳 بلسانهم: ' + natLine(tk) + '</div>' : '') +
     (hz ? '<div class="stp-zh" dir="ltr">' + zhHTML(tk) + '</div>' : '') +
     (ch ? '' : '<div class="stp-ar">' + esc(arOf(st)) + '</div>') +
     (notes.length ? '<div class="stp-nt">' + notes.map(n => '<p>🗣️ ' + n + '</p>').join('') + '</div>' : '') +
     (!ch ? '<div class="stp-pat inb"><small>📓 ترتيب هالفعل:</small>' + fx(vPat(v)) + '<small>' + esc(vNote(v)) + '</small></div>' : '') +
     (hs.length && !ch ? '<div class="stp-hint">' + hs.map(x => '<p>' + x + '</p>').join('') + '</div>' : '') +
     '<div class="stp-act">' +
-    '<button data-stx="say" title="اسمع">🔊<span>اسمع</span></button><button data-stx="seq" title="خانة خانة">🧩<span>خانة خانة</span></button><button data-stx="slow" title="ببطء">🐢<span>ببطء</span></button>' +
+    '<button data-stx="say" title="اسمع">🔊<span>اسمع</span></button><button data-stx="seq" title="خانة خانة">🧩<span>خانة خانة</span></button><button data-stx="nat" title="مثل الصينيين">🇨🇳<span>مثل الصينيين</span></button>' +
     '<button data-stx="rec" title="قلها">🎙️<span>قلها</span></button>' +
     (ch ? '' : '<button data-stx="keep" title="احفظ">💾<span>احفظ</span></button><button data-stx="rand" title="عشوائية">🎲<span>غيرها</span></button>') +
     '</div><div class="stp-rec" id="stpRec" hidden></div>' + savedBox() + res +
@@ -758,6 +759,8 @@ document.addEventListener('click', e => {
   if (a === 'mode') { s.mode = k; UI.sheet = null; UI.bad = null; UI.res = null; if (k === 'ch' && !s.ch) newChallenge(); save(); render(); return; }
   if (a === 'say') { speak(1); return; }
   if (a === 'slow') { speak(.7); return; }
+  if (a === 'nat') { if (!UI.natOn) { UI.natOn = true; render(); } speak(1.22); return; }
+  if (a === 'lonat') { const e = EX[LO().k]; if (e) { stopP(); playFull(e.zh, e.tk, 1.22, null, false); } return; }
   if (a === 'rec') { const st = cur(); if (RECTGT && S.stp.mode === 'lo') { sayIt(RECTGT); return; } if (!st.v) return; const tk = zhTokens(st); sayIt({ zh: zhStr(tk), tk, scope: '.stp-out .stp-py', st }); return; }
   if (a === 'met') { const v = M.v[cur().v]; if (v && v.met) { const u = clipOf(v.met.zh); stopP(); if (u) playUrl(u, 1); else ttsWait(v.met.zh, .9); } return; }
   if (a === 'keep') {
@@ -782,6 +785,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && UI.sheet &
 
 /* ══════════ v2 · الدفتر + اسمع ورتّب + صوت mp3 يشتغل بالآيفون + تسجيل صوتك ══════════ */
 let NB = null, EX = {}, POOL = [];
+const natLine = tk => tk.filter(t => !t.punct).map(t => { const f = NB && NB.fs && NB.fs[String(t.zh).replace(/[，。？！…,\s]/g, '')]; try { return f ? (window.BK && BK.fsH ? BK.fsH(f) : esc(f)) : esc(t.py); } catch (e) { return esc(t.py); } }).join(' ');
 fetch('bk/stpvo_nb.json', { cache: 'no-cache' }).then(r => r.json()).then(d => { NB = d; ready(); if (S.tab === 'stpvo') render(); }).catch(() => {});
 function ready() { if (!D || !NB) return; buildEX(); }
 const T_ = t => Array.isArray(t) ? { zh: t[0], py: t[1], r: t[2] } : t;
@@ -923,7 +927,7 @@ const sec = (id, title, sub, body) => { SECB[id] = body; return '<details class=
 function nbView() {
   if (!NB) return '<div class="empty"><b>📓</b>جاري تحميل الدفتر…</div>';
   const m = ST().m;
-  let h = '<div class="stp-nbhd"><b>📓 دفترك</b><span>كل شي مهم مكتوب هنا بالتسلسل: اسمع المثال 🔊، اسمعه خانة خانة 🧩، رتّبه بنفسك 🎧، أو ركّبه باللوحة 🧱.</span></div>';
+  let h = '<button class="stp-dfl" data-tab="daftar">📔 <b>دفتر المواقف</b><span>١٠ حوارات من الموقع تنحفظ حفظ ←</span></button><div class="stp-nbhd"><b>📓 دفترك</b><span>كل شي مهم مكتوب هنا بالتسلسل: اسمع المثال 🔊، اسمعه خانة خانة 🧩، رتّبه بنفسك 🎧، أو ركّبه باللوحة 🧱.</span></div>';
   h += sec('rules', '🧭 خريطة الجملة', 'الترتيب ووين يقعد كل شي', () => NB.rules.map(r => '<div class="stp-card"><h4>' + esc(r.t) + '</h4><p>' + esc(r.d) + '</p>' + r.ex.map(exRow).join('') + '</div>').join(''));
   h += sec('preps', '🔗 حروف الجر وأماكنها', 'في · من · إلى · لـ · ويا · بـ…', () => NB.preps.map(p => '<div class="stp-card"><div class="stp-ph"><b class="zh">' + esc(p.zh) + '</b><span dir="ltr">' + esc(p.py) + '</span><em>' + esc(p.ar) + '</em></div>' +
     '<div class="stp-pat">' + fx(p.pat) + '<small>📍 ' + esc(p.pos) + '</small></div><p>' + esc(p.note) + '</p>' + p.ex.map((e, i) => exRow(EX['pr:' + p.id + ':' + i])).join('') + '</div>').join(''));
@@ -976,7 +980,7 @@ function loView() {
   const ok = L.st === 1;
   let h = '<div class="stp-lo">' +
     '<div class="stp-lohd"><span>' + esc(e.lab || '') + '</span><small>🎧 ' + ard(seen) + ' جملة سمعتها' + (due ? ' · <b>' + ard(due) + '</b> للمراجعة' : '') + '</small></div>' +
-    '<div class="stp-loctl"><button class="big" data-stx="losay">🔊 اسمعها</button><button data-stx="loslow">🐢 ببطء</button><button data-stx="lohint">💡 المعنى</button></div>' +
+    '<div class="stp-loctl"><button class="big" data-stx="losay">🔊 اسمعها</button><button data-stx="lonat">🇨🇳 مثل الصينيين</button><button data-stx="lohint">💡 المعنى</button></div>' +
     (L.hint || done ? '<div class="stp-loar">' + esc(e.ar) + '</div>' : '') +
     '<p class="stp-lohow">' + (done ? '' : 'رتّب الكلمات بنفس ترتيب اللي سمعته — اضغط الكلمة حتى تنزل وتسمعها.') + '</p>' +
     '<div class="stp-lorow" dir="ltr" data-ex="LO">' + [...Array(n).keys()].map(p => {
