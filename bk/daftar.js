@@ -69,6 +69,7 @@ async function recMe(sec) {
 
 /* ── الرسم ── */
 const nat = s => { try { return window.BK && BK.fsH ? BK.fsH(s) : esc(String(s).replace(/[_*{}]/g, '')); } catch (e) { return esc(s); } };
+const tz = z => String(z).replace(/[A-Za-z\u0600-\u06FF+…()]/g, ' ').trim().split(/\s+/).filter(x => /[\u4e00-\u9fff]{2,}/.test(x)).join('，');
 const gap = c => '<span class="gap">' + '＿'.repeat(Math.min(6, Math.max(2, c.length / 3 | 0))) + '</span>';
 function lineHTML(P, L, li, hide) {
   const W = DF.who[L.w] || { zh: '', ar: '' }, me = L.w === 'me';
@@ -131,7 +132,7 @@ function pageHTML(fi) {
     (rp ? '<div class="df-rp" id="dfRp">' + rpHTML(P) + '</div>' : '') +
     '<div class="df-lines">' + P.lines.map((L, li) => lineHTML(P, L, li, s.hide)).join('') + '</div>' +
     (P.voc && P.voc.length ? '<div class="df-voc"><b>📚 مفردات الصفحة</b><small>كلمات من نفس الموقف، اضغطها واسمعها:</small><div class="g">' + P.voc.map(w => '<button data-dfx="say" data-z="' + esc(w.zh) + '"><b dir="ltr">' + esc(w.py) + '</b>' + (s.hz ? '<i>' + esc(w.zh) + '</i>' : '') + '<small>' + esc(w.ar) + '</small></button>').join('') + '</div></div>' : '') +
-    '<div class="df-notes"><div class="df-note y"><b>🏅 قوالب الصفحة</b>' + P.tpl.map(t => '<button data-dfx="say" data-z="' + esc(t.zh.replace(/……/g, '')) + '"><span class="zh">' + esc(t.zh) + '</span><em dir="ltr">' + esc(t.py) + '</em><small>' + esc(t.ar) + '</small></button>').join('') + '</div>' +
+    '<div class="df-notes"><div class="df-note y"><b>🏅 قوالب الصفحة</b>' + P.tpl.map(t => '<button data-dfx="say" data-z="' + esc(tz(t.zh)) + '"><span class="zh">' + esc(t.zh) + '</span><em dir="ltr">' + esc(t.py) + '</em><small>' + esc(t.ar) + '</small></button>').join('') + '</div>' +
     '<div class="df-note p"><b>❤️ كلمات يحبوها</b>' + P.fav.map(v => '<button data-dfx="say" data-z="' + esc(v.zh.replace(/，/g, '')) + '"><span dir="ltr" class="py">' + esc(v.py) + '</span><span class="ar">' + esc(v.ar) + '</span><small>' + esc(v.note) + '</small></button>').join('') + '</div></div>' +
     prevBox(fi) + steps(P) + doneBox(P.id, due, x) + '</div></div>' + navHTML(fi);
 }
