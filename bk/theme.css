@@ -120,3 +120,6 @@ body.light .sh-nt .nx .p{color:#1d5fa8}
 .bk-wrong s{opacity:.75;text-decoration-color:var(--red)}
 .bk-wrong .bk-ar{color:var(--red)!important}
 .bk-x{width:38px;display:flex;align-items:center;justify-content:center;font-size:18px;flex:0 0 auto}
+
+/* التنبيه فوق شريط التنقّل العائم (كان يختفي وراه بالآيفون) */
+.toast{bottom:calc(122px + env(safe-area-inset-bottom))!important;z-index:200!important}

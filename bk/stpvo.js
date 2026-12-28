@@ -16,7 +16,7 @@ const tst = m => { try { toast(m); } catch (e) {} };
 const $q = s => document.querySelector(s);
 
 let D = null; const M = {};
-fetch('bk/stpvo.json').then(r => r.json()).then(d => { D = d; idx(); if (S.tab === 'stpvo') render(); }).catch(() => {});
+fetch('bk/stpvo.json', { cache: 'no-cache' }).then(r => r.json()).then(d => { D = d; idx(); ready(); if (S.tab === 'stpvo') render(); }).catch(() => {});
 function idx() {
   const map = a => { const o = {}; a.forEach(x => o[x.id] = x); return o; };
   M.v = map(D.verbs); M.o = map(D.obj); M.p = map(D.places); M.t = map(D.times); M.s = map(D.subj.concat(D.things));
@@ -27,7 +27,7 @@ function idx() {
 /* ── الحالة ── */
 const BLANK = () => ({ s: 'wo', t: null, p: null, v: null, o: null, tp: 'base', q: null, op: null, fp: null });
 const ST = () => { const s = S.stp = S.stp || {}; s.cur = s.cur || BLANK(); s.m = s.m || {}; s.mode = s.mode || 'build'; s.hz = !!s.hz; s.cnt = s.cnt || 0; return s; };
-const UI = { sheet: null, qslot: null, anim: null, find: '', res: null, bad: null, hide: 0 };
+const UI = { sheet: null, qslot: null, anim: null, find: '', res: null, bad: null, hide: 0, nbo: new Set(['rules']), nbv: null, saved: null };
 const cur = () => { const s = ST(); return s.mode === 'ch' ? (s.cc = s.cc || Object.assign(BLANK(), { s: null })) : s.cur; };
 const clone = o => Object.assign({}, o);
 
@@ -261,13 +261,13 @@ function zhTokens(st) {
 const zhStr = tk => tk.map(t => t.zh).join('');
 const PUN = { '。': '.', '？': '?', '！': '!' };
 function pyHTML(tk, plain) {
-  let out = '', first = true;
+  let out = '', first = true, ti = 0;
   tk.forEach(t => {
     if (t.punct) { out = out.replace(/\s+$/, '') + (PUN[t.zh] || ''); return; }
     if (t.comma) { out = out.replace(/\s+$/, '') + (plain ? ', ' : '<span class="stp-pc">,</span> '); }
     let py = t.py;
     if (first) { py = py.replace(/[A-Za-zĀ-ɏǖǘǚǜ]/, c => c.toUpperCase()); first = false; }
-    out += (plain ? py : '<span class="stp-t r-' + t.r + (t.sandhi ? ' sd' : '') + '">' + esc(py) + '</span>') + ' ';
+    out += (plain ? py : '<span data-ti="' + (ti++) + '" class="stp-t r-' + t.r + (t.sandhi ? ' sd' : '') + '">' + esc(py) + '</span>') + ' ';
   });
   return out.trim();
 }
@@ -538,12 +538,13 @@ function output(st, hz, ch) {
     (hz ? '<div class="stp-zh" dir="ltr">' + zhHTML(tk) + '</div>' : '') +
     (ch ? '' : '<div class="stp-ar">' + esc(arOf(st)) + '</div>') +
     (notes.length ? '<div class="stp-nt">' + notes.map(n => '<p>🗣️ ' + n + '</p>').join('') + '</div>' : '') +
+    (!ch ? '<div class="stp-pat inb"><small>📓 ترتيب هالفعل:</small>' + fx(vPat(v)) + '<small>' + esc(vNote(v)) + '</small></div>' : '') +
     (hs.length && !ch ? '<div class="stp-hint">' + hs.map(x => '<p>' + x + '</p>').join('') + '</div>' : '') +
     '<div class="stp-act">' +
-    '<button data-stx="say" title="اسمع">🔊<span>اسمع</span></button><button data-stx="slow" title="ببطء">🐢<span>ببطء</span></button>' +
+    '<button data-stx="say" title="اسمع">🔊<span>اسمع</span></button><button data-stx="seq" title="خانة خانة">🧩<span>خانة خانة</span></button><button data-stx="slow" title="ببطء">🐢<span>ببطء</span></button>' +
     '<button data-stx="rec" title="قلها">🎙️<span>قلها</span></button>' +
     (ch ? '' : '<button data-stx="keep" title="احفظ">💾<span>احفظ</span></button><button data-stx="rand" title="عشوائية">🎲<span>غيرها</span></button>') +
-    '</div>' + res +
+    '</div><div class="stp-rec" id="stpRec" hidden></div>' + savedBox() + res +
     (v.met && !ch ? '<div class="stp-met"><span>📖 مرّت بدروسك · ' + esc(ard(v.met.lab)) + '</span><button data-stx="met">🔊</button><b dir="ltr">' + esc(v.met.py) + '</b><small>' + esc(v.met.ar) + '</small></div>' : '') +
     '</div>';
 }
@@ -555,12 +556,16 @@ function stats() {
 
 V.stpvo = () => {
   if (!D) return '<div class="empty"><b>🧱</b>جاري تحميل القالب…</div>';
-  const s = ST(), st = cur(), ch = s.mode === 'ch';
+  const s = ST(); if (!s.v2) { s.v2 = 1; s.mode = 'nb'; }
+  const st = cur(), ch = s.mode === 'ch', md = s.mode;
+  const MD = [['nb', '📓', 'الدفتر'], ['build', '🧱', 'ابنِ'], ['lo', '🎧', 'اسمع ورتّب'], ['ch', '🎯', 'تحدّي']];
   let h = '<div class="stp">' +
-    '<div class="stp-hd"><div><h2>🧱 قالب الجملة</h2><small>STPVO · ركّب جملتك خانة خانة، والقالب يبقى ثابت بعينك</small></div>' +
+    '<div class="stp-hd"><div><h2>🧱 قالب الجملة</h2><small>STPVO · دفترك للأفعال وحروف الجر والقوالب، وتدريبك على السمع والترتيب</small></div>' +
     '<button class="stp-hz' + (s.hz ? ' on' : '') + '" data-stx="hz">汉字</button></div>' +
-    '<div class="stp-mode"><button class="' + (ch ? '' : 'on') + '" data-stx="mode" data-k="build">🧱 ابنِ</button><button class="' + (ch ? 'on' : '') + '" data-stx="mode" data-k="ch">🎯 تحدّي</button></div>' +
-    stats();
+    '<div class="stp-mode m4">' + MD.map(m => '<button class="' + (md === m[0] ? 'on' : '') + '" data-stx="mode" data-k="' + m[0] + '"><b>' + m[1] + '</b>' + m[2] + '</button>').join('') + '</div>';
+  if (md === 'nb') return h + nbView() + '</div>';
+  if (md === 'lo') return h + loView() + '</div>';
+  h += stats();
   if (ch) {
     const c = s.ch;
     h += c ? '<div class="stp-goal"><small>🎯 ركّب هاي الجملة بالصيني:</small><b>' + esc(c.ar) + '</b>' +
@@ -651,12 +656,6 @@ function sheet() {
 }
 
 /* ── الصوت والنطق ── */
-function speak(rate) {
-  const st = cur(); if (!st.v) return;
-  const z = zhStr(zhTokens(st)).replace(/[，。？！…]/g, s => s === '…' ? '，' : s);
-  try { window.say(z, rate); } catch (e) {}
-  if (ST().mode !== 'ch') used(st);
-}
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const norm = s => String(s || '').replace(/[^\u4e00-\u9fff]/g, '').replace(/两/g, '二');
 function lcs(a, b) { const m = a.length, n = b.length, d = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0)); for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = a[i - 1] === b[j - 1] ? d[i - 1][j - 1] + 1 : Math.max(d[i - 1][j], d[i][j - 1]); return d[m][n]; }
@@ -716,6 +715,25 @@ document.addEventListener('click', e => {
   if (S.tab !== 'stpvo') return;
   const b = e.target.closest('[data-stx]'); if (!b) return;
   const a = b.dataset.stx, k = b.dataset.k, s = ST();
+  if (a === 'exp' || a === 'exq') { const e = EX[k]; if (!e) return; const sc = '[data-ex="' + k + '"]'; stopP(); if (a === 'exp') playFull(e.zh, e.tk, 1, sc, false); else playTokens(e.tk, .95, sc, false); return; }
+  if (a === 'wsay' || a === 'sayz') { const z0 = b.dataset.z || '', u = clipOf(z0.replace(NPX, '')) || clipOf(z0); stopP(); if (u) playUrl(u, 1); else ttsWait(z0, 1); return; }
+  if (a === 'tolo') { stopP(); s.mode = 'lo'; loSet(k); render(); window.scrollTo(0, 0); return; }
+  if (a === 'tobuild') { const e = EX[k]; if (!e || !e.st) return; stopP(); s.mode = 'build'; s.cur = Object.assign(BLANK(), e.st); UI.saved = null; UI.res = null; UI.anim = 'out'; save(); render(); window.scrollTo(0, 0); return; }
+  if (a === 'nbv') { UI.nbv = UI.nbv === k ? null : k; const box = $q('[data-nb="verbs"] .stp-nbb'); if (box && SECB.verbs) { box.innerHTML = SECB.verbs(); const el = $q('.stp-vd'); if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } return; }
+  if (a === 'vbuild') { stopP(); s.mode = 'build'; s.cur = BLANK(); apply('v', k); UI.sheet = null; UI.saved = null; save(); render(); window.scrollTo(0, 0); return; }
+  if (a === 'godict') { stopP(); go('dict'); return; }
+  if (a === 'losay' || a === 'loslow') { const e = EX[LO().k]; if (e) { stopP(); playFull(e.zh, e.tk, a === 'loslow' ? .7 : 1, null, false); } return; }
+  if (a === 'lohint') { LO().hint = 1; save(); render(); return; }
+  if (a === 'loput') { const L = LO(), e = EX[L.k], i = +k; if (!e || L.pl.includes(i)) return; L.pl.push(i); const u = clipOf(String(e.tk[i].zh).replace(NPX, '')); stopP(); if (u) playUrl(u, 1); save(); if (L.pl.length === e.tk.length) loCheck(); else render(); return; }
+  if (a === 'lounput') { const L = LO(); L.pl.splice(+k, 1); save(); render(); return; }
+  if (a === 'loreset' || a === 'loretry') { const L = LO(); L.pl = []; L.st = 0; save(); render(); return; }
+  if (a === 'loseq') { const e = EX[LO().k]; if (e) { stopP(); playTokens(e.tk, .9, '[data-ex="LOA"]', false); } return; }
+  if (a === 'lorec') { const e = EX[LO().k]; if (e) sayIt({ zh: e.zh, tk: e.tk, scope: '[data-ex="LOA"]', st: false }); return; }
+  if (a === 'lonext') { stopP(); loNext(); render(); window.scrollTo(0, 0); return; }
+  if (a === 'mine') { if (MINE) { stopP(); playUrl(MINE, 1); } return; }
+  if (a === 'cmp') { if (RECTGT && MINE) { stopP(); (async () => { await playFull(RECTGT.zh, RECTGT.tk, 1, RECTGT.scope, RECTGT.st); await new Promise(r => setTimeout(r, 300)); await playUrl(MINE, 1); })(); } return; }
+  if (a === 'ai') { aiScore(); return; }
+  if (a === 'seq') { speak(.95, true); return; }
   if (a === 'sayx') { e.stopPropagation(); e.preventDefault(); try { window.say(b.dataset.z, .9); } catch (x) {} return; }
   if (a === 'open') {
     if (!D) return;
@@ -724,7 +742,7 @@ document.addEventListener('click', e => {
   }
   if (a === 'close') { UI.sheet = null; render(); return; }
   if (a === 'qslot') { UI.qslot = k; const bd = $q('#stpBody'); if (bd) bd.innerHTML = sheetBody('q'); return; }
-  if (a === 'pick') {
+  if (a === 'pick') { UI.saved = null;
     const id = b.dataset.id || null, wasV = !cur().v;
     if (apply(k, id)) {
       if (k === 'v') { UI.sheet = 'tp'; UI.find = ''; }
@@ -739,16 +757,20 @@ document.addEventListener('click', e => {
   if (a === 'hz') { s.hz = !s.hz; save(); render(); return; }
   if (a === 'mode') { s.mode = k; UI.sheet = null; UI.bad = null; UI.res = null; if (k === 'ch' && !s.ch) newChallenge(); save(); render(); return; }
   if (a === 'say') { speak(1); return; }
-  if (a === 'slow') { speak(.6); return; }
-  if (a === 'rec') { listen(); return; }
-  if (a === 'met') { const v = M.v[cur().v]; if (v && v.met) try { window.say(v.met.zh, .9); } catch (x) {} return; }
+  if (a === 'slow') { speak(.7); return; }
+  if (a === 'rec') { const st = cur(); if (RECTGT && S.stp.mode === 'lo') { sayIt(RECTGT); return; } if (!st.v) return; const tk = zhTokens(st); sayIt({ zh: zhStr(tk), tk, scope: '.stp-out .stp-py', st }); return; }
+  if (a === 'met') { const v = M.v[cur().v]; if (v && v.met) { const u = clipOf(v.met.zh); stopP(); if (u) playUrl(u, 1); else ttsWait(v.met.zh, .9); } return; }
   if (a === 'keep') {
-    const st = cur(), tk = zhTokens(st);
-    if (!window.BKDICT || !window.BKDICT.add) { tst('القاموس مو جاهز بعد'); return; }
-    const id = window.BKDICT.add({ zh: zhStr(tk), py: pyHTML(tk, true), ar: arOf(st), src: 'stpvo', tags: ['STPVO'] });
-    used(st); tst(id ? '📒 انحفظت بقاموسك' : '📒 هاي الجملة موجودة بقاموسك'); return;
+    const st = cur();
+    try {
+      if (!window.BKDICT || !window.BKDICT.add) throw new Error('القاموس ما تحمّل، حدّث الصفحة');
+      const tk = zhTokens(st), id = window.BKDICT.add({ zh: zhStr(tk), py: pyHTML(tk, true), ar: arOf(st), src: 'stpvo', tags: ['STPVO'] });
+      const it = (S.dict && S.dict.items) || [];
+      UI.saved = { ok: !!id, n: it.length }; used(st);
+    } catch (x) { UI.saved = { err: String((x && x.message) || x) }; }
+    render(); const el = $q('.stp-saved'); if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return;
   }
-  if (a === 'rand') { const st = cur(); Object.assign(st, randomState()); UI.anim = 'out'; UI.res = null; save(); render(); return; }
+  if (a === 'rand') { UI.saved = null; const st = cur(); Object.assign(st, randomState()); UI.anim = 'out'; UI.res = null; save(); render(); return; }
   if (a === 'check') { check(); render(); return; }
   if (a === 'reveal') { if (s.ch) { s.cc = clone(s.ch.tgt); grade(s.ch.tgt, false); UI.bad = null; UI.res = { s: .5, msg: '👀 هاي الجملة المطلوبة. اسمعها، وبعدين «غيرها».' }; save(); render(); } return; }
   if (a === 'next') { newChallenge(); render(); return; }
@@ -758,5 +780,245 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && UI.sheet && S.tab === 'stpvo') { UI.sheet = null; render(); } });
 
+/* ══════════ v2 · الدفتر + اسمع ورتّب + صوت mp3 يشتغل بالآيفون + تسجيل صوتك ══════════ */
+let NB = null, EX = {}, POOL = [];
+fetch('bk/stpvo_nb.json', { cache: 'no-cache' }).then(r => r.json()).then(d => { NB = d; ready(); if (S.tab === 'stpvo') render(); }).catch(() => {});
+function ready() { if (!D || !NB) return; buildEX(); }
+const T_ = t => Array.isArray(t) ? { zh: t[0], py: t[1], r: t[2] } : t;
+function buildEX() {
+  EX = {}; POOL = [];
+  const reg = (k, e, lab) => { if (!e) return; e.key = k; e.lab = lab; e.tk = (e.tk || []).map(T_); EX[k] = e; if (e.tk.length > 1) POOL.push(k); };
+  (NB.rules || []).forEach(r => r.ex.forEach((e, i) => reg('r:' + r.id + ':' + i, e, '🧭 ' + r.t)));
+  (NB.preps || []).forEach(p => p.ex.forEach((e, i) => reg('pr:' + p.id + ':' + i, e, '🔗 ' + p.zh + ' · ' + p.ar)));
+  D.verbs.forEach(v => (NB.verbs[v.id] || []).forEach((e, i) => reg('v:' + v.id + ':' + i, e, '⚡ ' + v.py + ' · ' + v.ar)));
+  D.tpl.forEach(t => { if (t.ex) EX['tx:' + t.id] = Object.assign({ key: 'tx:' + t.id, lab: '🏅 ' + t.zh, tk: [] }, t.ex); (NB.tpl[t.id] || []).forEach((e, i) => reg('tp:' + t.id + ':' + i, e, '🏅 ' + t.zh)); });
+  ['q', 'op', 'fp'].forEach(g => Object.keys(NB[g] || {}).forEach(id => (NB[g][id] || []).forEach((e, i) => reg(g + ':' + id + ':' + i, e, (g === 'q' ? '❓ ' : '🗣️ ') + ((M[g] && M[g][id] && M[g][id].zh) || '').replace(/[，…]/g, '')))));
+}
+
+/* ── الصوت: ملفات mp3 جاهزة (تشتغل حتى لو الآيفون على الصامت) ── */
+const AU2 = new Audio(); AU2.preload = 'auto';
+const NPX = /[，。？！…,\s]/g;
+const clipOf = z => { const B = window.BK; if (!B || !B.CLIPS || !B.fnv || !z) return null; const h = B.fnv(z); return B.CLIPS.has(h) ? 'bk/a/' + h + '.mp3' : null; };
+let PT = 0;
+function stopP() { PT++; try { AU2.pause(); } catch (e) {} unlit(); }
+function playUrl(u, rate) {
+  return new Promise(res => { let done = false; const fin = () => { if (!done) { done = true; res(); } };
+    AU2.onended = fin; AU2.onerror = fin; AU2.src = u; AU2.defaultPlaybackRate = AU2.playbackRate = rate || 1;
+    const p = AU2.play(); if (p && p.catch) p.catch(fin); setTimeout(fin, 15000); });
+}
+function ttsWait(z, rate) {
+  return new Promise(res => { try { if (!('speechSynthesis' in window)) { res(); return; } const u = new SpeechSynthesisUtterance(z); u.lang = 'zh-CN'; u.rate = (rate || 1) * .85;
+    try { if (typeof VOICE !== 'undefined' && VOICE) u.voice = VOICE; } catch (e) {} u.onend = res; u.onerror = res; speechSynthesis.speak(u); setTimeout(res, 900 + z.length * 450); } catch (e) { res(); } });
+}
+function unlit() { document.querySelectorAll('.stp .lit').forEach(x => x.classList.remove('lit')); }
+function lit(sel) { unlit(); if (sel) try { document.querySelectorAll(sel).forEach(x => x.classList.add('lit')); } catch (e) {} }
+const SLOTS = 'stpvo';
+const slotOf = (r, st) => SLOTS.includes(r) ? r : (r === 'q' && st && st.q && M.q[st.q] && SLOTS.includes(M.q[st.q].slot)) ? M.q[st.q].slot : null;
+async function playTokens(tk, rate, scope, st) {
+  const my = ++PT, toks = tk.map(T_).filter(t => !t.punct);
+  for (let i = 0; i < toks.length; i++) {
+    if (my !== PT) return;
+    const t = toks[i], z = String(t.zh).replace(NPX, ''); if (!z) continue;
+    const sl = st !== false ? slotOf(t.r, st) : null, sel = [];
+    if (scope) sel.push(scope + ' [data-ti="' + i + '"]'); if (sl) sel.push('.stp-board .s-' + sl);
+    lit(sel.join(','));
+    const u = clipOf(z); if (u) await playUrl(u, rate); else await ttsWait(z, rate);
+    if (my !== PT) return; await new Promise(r0 => setTimeout(r0, 70));
+  }
+  if (my === PT) unlit();
+}
+async function playFull(zh, tk, rate, scope, st) {
+  const u = clipOf(zh);
+  if (u) { const my = ++PT; if (scope) lit(scope + ' [data-ti]'); await playUrl(u, rate); if (my === PT) unlit(); return; }
+  return playTokens(tk, rate, scope, st);
+}
+function speak(rate, seq) {
+  const st = cur(); if (!st.v) return;
+  const tk = zhTokens(st), zh = zhStr(tk);
+  (seq ? playTokens(tk, rate, '.stp-out .stp-py', st) : playFull(zh, tk, rate, '.stp-out .stp-py', st));
+  if (ST().mode !== 'ch') used(st);
+}
+
+/* ── تسجيل صوتك (نفس طريقة استوديو الشادونگ المضبوطة للآيفون) ── */
+let MS = null, MINE = null;
+const MT2 = (() => { if (!window.MediaRecorder) return null; for (const t of ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/aac']) { try { if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) return t; } catch (e) {} } return ''; })();
+function relMic() { if (MS) { MS.getTracks().forEach(t => { try { t.stop(); } catch (e) {} }); MS = null; } }
+function recMsg(h) { const r = $q('#stpRec'); if (r) { r.innerHTML = h; r.hidden = false; } }
+const recCtl = () => '<span class="stp-rc"><button data-stx="mine">▶️ صوتي</button><button data-stx="cmp">🔁 قارن</button><button data-stx="rec">🎙️ عيدها</button>' + (SR ? '<button data-stx="ai">🤖 قيّم نطقي</button>' : '') + '</span>';
+async function recordMe(sec) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { recMsg('❌ هذا المتصفح ما يدعم التسجيل. افتح الموقع بسفاري وحدّث الآيفون.'); return null; }
+  try { MS = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { recMsg('🎤 المايك مسدود: الإعدادات ← تطبيقات ← سفاري ← المايكروفون ← «سماح»، وبعدين عيدها.'); return null; }
+  return new Promise(res => {
+    const ch = []; let r;
+    try { r = MT2 ? new MediaRecorder(MS, { mimeType: MT2 }) : new MediaRecorder(MS); } catch (e) { try { r = new MediaRecorder(MS); } catch (e2) { relMic(); recMsg('❌ التسجيل ما اشتغل.'); res(null); return; } }
+    r.ondataavailable = e => { if (e.data && e.data.size) ch.push(e.data); };
+    r.onstop = () => { relMic(); if (!ch.length) { recMsg('❌ ما انسجّل صوت. قرّب الموبايل وعيدها.'); res(null); return; }
+      if (MINE) URL.revokeObjectURL(MINE); MINE = URL.createObjectURL(new Blob(ch, { type: r.mimeType || MT2 || 'audio/mp4' })); res(MINE); };
+    try { r.start(200); } catch (e) { relMic(); recMsg('❌ ما گدرت أبدي التسجيل.'); res(null); return; }
+    recMsg('<b class="red">🔴 قولها هسه!</b><i class="stp-bar"><i style="animation-duration:' + sec + 's"></i></i>');
+    setTimeout(() => { if (r.state === 'recording') r.stop(); }, sec * 1000);
+  });
+}
+let RECTGT = null;
+async function sayIt(tgt) {
+  RECTGT = tgt; stopP();
+  recMsg('🔊 اسمع الأصل… وبعدها ردّدها');
+  const t0 = performance.now(); await playFull(tgt.zh, tgt.tk, 1, tgt.scope, tgt.st);
+  const sec = Math.min(9, Math.max(3, (performance.now() - t0) / 1000 * 1.6 + 1));
+  const u = await recordMe(sec); if (!u) return;
+  recMsg('▶️ هذا صوتك…'); await playUrl(u, 1);
+  recMsg('✅ قارن صوتك بالأصل' + recCtl());
+}
+
+/* ── الدفتر ── */
+const RL = { s: 'S', t: 'T', p: 'P', v: 'V', o: 'O' };
+function fx(str) {
+  return '<span class="stp-fx" dir="ltr">' + String(str).split(/(\s\+\s|\s·\s)/).map(p => {
+    if (/^\s[+·]\s$/.test(p)) return '<i>' + p.trim() + '</i>';
+    const k = /^S$/.test(p) ? 's' : /^T$/.test(p) ? 't' : /^(P|المكان|الاتجاه)$/.test(p) ? 'p' : /^V/.test(p) ? 'v' : /^O$|الشي/.test(p) ? 'o' : /الشخص|الأداة|الوسيلة|A|B/.test(p) ? 'p' : /[\u4e00-\u9fff]/.test(p) ? 'g' : '';
+    return '<b class="' + (k ? 'r-' + k : '') + '">' + esc(p) + '</b>';
+  }).join('') + '</span>';
+}
+function vPat(v) {
+  if (v.k === 'loc') return 'S + T + 在 + المكان';
+  if (v.k === 'poss') return 'S + T + 有 + O';
+  if (v.k === 'cop') return 'S + 是 + O';
+  if (v.k === 'wx') return 'T + V';
+  if (v.k === 'thing') return 'الشي + T + V';
+  if (v.mv) return 'S + T + V + المكان';
+  if (v.pa) return 'S + T + 把 + O + V + 在 + المكان';
+  if (v.pre) return 'S + T + ' + v.pre + ' + الشخص + V';
+  if (v.vo) return 'S + T + 在 + المكان + V';
+  const oc = v.oc || [];
+  if (oc.includes('give') || oc.includes('teach')) return 'S + T + V + الشخص + O';
+  if (oc.length === 1 && oc[0] === 'person') return 'S + T + V + الشخص';
+  return 'S + T + 在 + المكان + V + O';
+}
+function vNote(v) {
+  if (v.k === 'loc') return '在 هنا هو الفعل نفسه: «موجود بـ».';
+  if (v.k === 'poss') return 'نفيه دائماً 没有، مو 不有.';
+  if (v.k === 'cop') return 'نفيه 不是. والصفة ما تاخذ 是: 很好.';
+  if (v.k === 'wx') return 'فعل طقس بلا فاعل: 下雨 = تمطر.';
+  if (v.mv) return 'فعل حركة: المكان بعد الفعل مباشرة وبلا 在.';
+  if (v.pa) return 'الشي يتقدّم بـ 把، و«在 + المكان» يجي بعد الفعل.';
+  if (v.pre) return 'الشخص يتقدّم على الفعل بـ ' + v.pre + '.';
+  if (v.vo) return 'فعل واسم ملزوقين، ما ياخذ مفعول ثاني.';
+  const oc = v.oc || [];
+  if (oc.includes('give') || oc.includes('teach')) return 'ياخذ مفعولين: الشخص أولاً وبعده الشي — ' + v.zh + '你这个.';
+  if (oc.length === 1 && oc[0] === 'person') return 'الشخص يجي بعد الفعل مباشرة: ' + v.zh + '他.';
+  return 'الزمان والمكان قبل الفعل، والمفعول بعده.';
+}
+function exRow(e) {
+  if (!e) return '';
+  const tk = (e.tk || []).filter(t => !t.punct);
+  const py = tk.length ? tk.map((t, i) => '<span data-ti="' + i + '" class="stp-t r-' + t.r + '">' + esc(i ? t.py : t.py.replace(/[A-Za-zĀ-ɏǖǘǚǜ]/, c => c.toUpperCase())) + '</span>').join(' ') + esc((e.py.match(/[.?!]$/) || [''])[0]) : esc(e.py);
+  const hz = ST().hz;
+  return '<div class="stp-ex" data-ex="' + esc(e.key) + '"><button class="pl" data-stx="exp" data-k="' + esc(e.key) + '" aria-label="اسمع">🔊</button>' +
+    '<div class="tx"><b dir="ltr">' + py + '</b>' + (hz ? '<i dir="ltr">' + esc(e.zh) + '</i>' : '') + '<small>' + esc(e.ar) + '</small></div>' +
+    '<div class="bt">' + (tk.length > 1 ? '<button data-stx="exq" data-k="' + esc(e.key) + '" title="بالتسلسل">🧩</button><button data-stx="tolo" data-k="' + esc(e.key) + '" title="رتّبها">🎧</button>' : '') +
+    (e.st ? '<button data-stx="tobuild" data-k="' + esc(e.key) + '" title="ركّبها">🧱</button>' : '') + '</div></div>';
+}
+const SECB = {};
+const sec = (id, title, sub, body) => { SECB[id] = body; return '<details class="stp-nbs"' + (UI.nbo.has(id) ? ' open' : '') + ' data-nb="' + id + '"><summary><b>' + title + '</b><small>' + sub + '</small></summary><div class="stp-nbb">' + (UI.nbo.has(id) ? body() : '') + '</div></details>'; };
+function nbView() {
+  if (!NB) return '<div class="empty"><b>📓</b>جاري تحميل الدفتر…</div>';
+  const m = ST().m;
+  let h = '<div class="stp-nbhd"><b>📓 دفترك</b><span>كل شي مهم مكتوب هنا بالتسلسل: اسمع المثال 🔊، اسمعه خانة خانة 🧩، رتّبه بنفسك 🎧، أو ركّبه باللوحة 🧱.</span></div>';
+  h += sec('rules', '🧭 خريطة الجملة', 'الترتيب ووين يقعد كل شي', () => NB.rules.map(r => '<div class="stp-card"><h4>' + esc(r.t) + '</h4><p>' + esc(r.d) + '</p>' + r.ex.map(exRow).join('') + '</div>').join(''));
+  h += sec('preps', '🔗 حروف الجر وأماكنها', 'في · من · إلى · لـ · ويا · بـ…', () => NB.preps.map(p => '<div class="stp-card"><div class="stp-ph"><b class="zh">' + esc(p.zh) + '</b><span dir="ltr">' + esc(p.py) + '</span><em>' + esc(p.ar) + '</em></div>' +
+    '<div class="stp-pat">' + fx(p.pat) + '<small>📍 ' + esc(p.pos) + '</small></div><p>' + esc(p.note) + '</p>' + p.ex.map((e, i) => exRow(EX['pr:' + p.id + ':' + i])).join('') + '</div>').join(''));
+  h += sec('verbs', '⚡ الأفعال المهمة', '١٠٠ فعل حسب الأهمية', () => D.tiers.map(([a, b, lab]) => '<h5 class="stp-tier">' + esc(lab) + ' <small>' + ard(a) + '–' + ard(b) + '</small></h5><div class="stp-vg">' +
+    D.verbs.slice(a - 1, b).map(v => '<button class="stp-vc' + (UI.nbv === v.id ? ' on' : '') + '" data-stx="nbv" data-k="' + v.id + '"><b dir="ltr">' + esc(v.py) + '</b><small>' + esc(v.ar) + '</small>' + (v.met ? '<i>📖</i>' : '') + stars('v:' + v.id) + '</button>' +
+      (UI.nbv === v.id ? vDetail(v) : '')).join('') + '</div>').join(''));
+  h += sec('tpl', '🏅 القوالب اليومية', '٢٥ قالب تحتاجه كل يوم', () => D.tpl.filter(t => t.id !== 'base').map(t => '<div class="stp-card"><div class="stp-ph"><b class="zh">' + esc(t.zh) + '</b><span dir="ltr">' + esc(t.py) + '</span><em>' + esc(t.ar) + '</em>' + stars('t:' + t.id) + '</div><p>' + esc(t.note || '') + '</p>' +
+    exRow(EX['tx:' + t.id]) + (NB.tpl[t.id] || []).map((e, i) => exRow(EX['tp:' + t.id + ':' + i])).join('') + '</div>').join(''));
+  h += sec('q', '❓ أدوات السؤال', 'السؤال يقعد بمكان الجواب', () => D.qslots.map(([sl, lab]) => { const qs = D.qs.filter(q => q.slot === sl); return qs.length ? '<h5 class="stp-tier">' + esc(lab) + '</h5>' + qs.map(q => '<div class="stp-card sm"><div class="stp-ph"><b class="zh">' + esc(q.zh.replace(/^，/, '')) + '</b><span dir="ltr">' + esc(q.py) + '</span><em>' + esc(q.ar) + '</em></div><p>' + esc(q.note || '') + '</p>' + (NB.q[q.id] || []).map((e, i) => exRow(EX['q:' + q.id + ':' + i])).join('') + '</div>').join('') : ''; }).join(''));
+  const words = (arr, groups, k) => groups.map(([g, lab]) => { const it = arr.filter(x => x.g === g); return it.length ? '<h5 class="stp-tier">' + esc(lab) + '</h5><div class="stp-wg">' + it.map(x => '<button data-stx="wsay" data-z="' + esc(x.zh) + '"><b dir="ltr">' + esc(x.py) + '</b><small>' + esc(x.ar) + '</small></button>').join('') + '</div>' : ''; }).join('');
+  h += sec('time', '⏰ الزمان', 'يقعد بعد الفاعل وقبل المكان', () => '<div class="stp-pat">' + fx('S + T + 在 + المكان + V') + '</div>' + words(D.times, D.tgroups));
+  h += sec('place', '📍 المكان', '在 + المكان قبل الفعل', () => '<div class="stp-pat">' + fx('S + T + 在 + المكان + V') + '<small>ويا أفعال الحركة: ' + fx('去 + المكان') + '</small></div>' + words(D.places, D.pgroups));
+  h += sec('flav', '🗣️ نكهة الكلام', 'كلمات الحشو والنَّفَس', () => D.op.concat(D.fp).map(f => '<div class="stp-card sm"><div class="stp-ph"><b class="zh">' + esc(f.zh.replace(/[，…]/g, '')) + '</b><span dir="ltr">' + esc(f.py.replace(/[,…]/g, '')) + '</span><em>' + esc(f.ar) + '</em></div><p>' + esc(f.note) + '</p>' +
+    [].concat(NB.op[f.id] || [], NB.fp[f.id] || []).map((e, i) => exRow(EX[(NB.op[f.id] ? 'op:' : 'fp:') + f.id + ':' + i])).join('') + '</div>').join(''));
+  return h;
+}
+function vDetail(v) {
+  const L = (NB.verbs[v.id] || []).map((e, i) => EX['v:' + v.id + ':' + i]);
+  return '<div class="stp-vd"><div class="stp-ph"><b class="zh">' + esc(v.zh) + '</b><span dir="ltr">' + esc(v.py) + '</span><em>' + esc(v.ar) + '</em></div>' +
+    '<div class="stp-pat">' + fx(vPat(v)) + '<small>' + esc(vNote(v)) + '</small></div>' + L.map(exRow).join('') +
+    (v.met ? '<div class="stp-ex met"><button class="pl" data-stx="sayz" data-z="' + esc(v.met.zh) + '">🔊</button><div class="tx"><b dir="ltr">' + esc(v.met.py) + '</b><small>📖 ' + esc(ard(v.met.lab)) + ' · ' + esc(v.met.ar) + '</small></div></div>' : '') +
+    '<button class="stp-go" data-stx="vbuild" data-k="' + v.id + '">🧱 ركّب جملة بهذا الفعل</button></div>';
+}
+
+/* ── اسمع ورتّب (تختبر السمع والتسلسل) ── */
+const LO = () => { const s = ST(); s.lo = s.lo || { m: {}, k: null, ord: [], pl: [], st: 0, n: 0 }; return s.lo; };
+const shuffle = a => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
+function loSet(k) {
+  const L = LO(), e = EX[k]; if (!e) return;
+  const n = e.tk.length; let ord = shuffle([...Array(n).keys()]);
+  for (let t = 0; t < 6 && n > 1 && ord.every((x, i) => x === i); t++) ord = shuffle(ord);
+  Object.assign(L, { k, ord, pl: [], st: 0, hint: 0 }); UI.saved = null; save();
+}
+function loNext() {
+  const L = LO(), t = today();
+  const due = POOL.filter(k => k !== L.k && L.m[k] && L.m[k].d <= t);
+  const fresh = POOL.filter(k => !L.m[k]);
+  loSet(due[0] || fresh[0] || shuffle(POOL)[0]);
+}
+function loGrade(ok) {
+  const L = LO(), x = L.m[L.k] = L.m[L.k] || { b: 0, d: today() };
+  x.b = ok ? Math.min(x.b + 1, BOX.length - 1) : 0; x.d = ok ? addDays(today(), BOX[x.b]) : today(); L.n++; save();
+}
+function loView() {
+  if (!NB || !POOL.length) return '<div class="empty"><b>🎧</b>جاري التحميل…</div>';
+  const L = LO(); if (!L.k || !EX[L.k]) loNext();
+  const e = EX[L.k], hz = ST().hz, done = L.st !== 0, n = e.tk.length;
+  const seen = Object.keys(L.m).length, due = Object.keys(L.m).filter(k => L.m[k].d <= today() && k !== L.k).length;
+  const tile = (i, cls, act) => { const t = e.tk[i]; return '<button class="stp-tl ' + cls + '" data-stx="' + act + '" data-k="' + i + '"><b dir="ltr">' + esc(t.py) + '</b>' + (hz ? '<i>' + esc(t.zh) + '</i>' : '') + '</button>'; };
+  const ok = L.st === 1;
+  let h = '<div class="stp-lo">' +
+    '<div class="stp-lohd"><span>' + esc(e.lab || '') + '</span><small>🎧 ' + ard(seen) + ' جملة سمعتها' + (due ? ' · <b>' + ard(due) + '</b> للمراجعة' : '') + '</small></div>' +
+    '<div class="stp-loctl"><button class="big" data-stx="losay">🔊 اسمعها</button><button data-stx="loslow">🐢 ببطء</button><button data-stx="lohint">💡 المعنى</button></div>' +
+    (L.hint || done ? '<div class="stp-loar">' + esc(e.ar) + '</div>' : '') +
+    '<p class="stp-lohow">' + (done ? '' : 'رتّب الكلمات بنفس ترتيب اللي سمعته — اضغط الكلمة حتى تنزل وتسمعها.') + '</p>' +
+    '<div class="stp-lorow" dir="ltr" data-ex="LO">' + [...Array(n).keys()].map(p => {
+      const i = L.pl[p];
+      if (i == null) return '<span class="stp-tl box">' + ard(p + 1) + '</span>';
+      const t = e.tk[i], good = done ? e.tk[p].zh === t.zh : null;
+      return '<button class="stp-tl put' + (done ? ' r-' + t.r + (good ? ' good' : ' bad') : '') + '" data-ti="' + p + '" data-stx="lounput" data-k="' + p + '"' + (done ? ' disabled' : '') + '><b>' + esc(t.py) + '</b>' + (hz || done ? '<i>' + esc(t.zh) + '</i>' : '') + '</button>';
+    }).join('') + '</div>';
+  if (!done) h += '<div class="stp-lopool" dir="ltr">' + L.ord.filter(i => !L.pl.includes(i)).map(i => tile(i, '', 'loput')).join('') + '</div>' + (L.pl.length ? '<button class="stp-lnk" data-stx="loreset">↺ رجّع الكل</button>' : '');
+  else h += '<div class="stp-res ' + (ok ? 'ok' : 'no') + '">' + (ok ? '👏 صح! الترتيب مضبوط.' : '🔁 الترتيب الصح بالملوّن — الأحمر بغير مكانه.') + '</div>' +
+    '<div class="stp-loans" dir="ltr" data-ex="LOA">' + e.tk.map((t, i) => '<span data-ti="' + i + '" class="stp-t r-' + t.r + '">' + esc(t.py) + '</span>').join(' ') + '</div>' +
+    '<div class="stp-loctl"><button data-stx="loseq">🧩 خانة خانة</button><button data-stx="lorec">🎙️ قلها</button>' + (ok ? '' : '<button data-stx="loretry">🔁 عيدها</button>') + '<button class="big" data-stx="lonext">⏭️ التالية</button></div>';
+  h += '<div class="stp-rec" id="stpRec" hidden></div></div>';
+  return h;
+}
+function loCheck() {
+  const L = LO(), e = EX[L.k]; if (L.pl.length < e.tk.length) return;
+  const ok = L.pl.every((i, p) => e.tk[i].zh === e.tk[p].zh);
+  L.st = ok ? 1 : 2; loGrade(ok); render();
+  if (ok) setTimeout(() => playFull(e.zh, e.tk, 1, '[data-ex="LOA"]', false), 250);
+}
+
+function savedBox() {
+  const v = UI.saved; if (!v) return '';
+  if (v.err) return '<div class="stp-saved no">❌ ما انحفظت: ' + esc(v.err) + '</div>';
+  return '<div class="stp-saved' + (v.ok ? '' : ' dup') + '"><span>' + (v.ok ? '✅ انحفظت بقاموسك · صار عندك <b>' + ard(v.n) + '</b> جملة' : '📒 هاي الجملة موجودة أصلاً بقاموسك') + '</span><button data-stx="godict">📒 افتح القاموس</button></div>';
+}
+function aiScore() {
+  if (!SR) { recMsg('🤖 التقييم الآلي ما مدعوم بهالمتصفح' + recCtl()); return; }
+  if (!RECTGT) return; const tgt = norm(RECTGT.zh);
+  recMsg('🔴 قول الجملة هسه… دا أسمعك');
+  let done = false; const r = new SR(); r.lang = 'zh-CN'; r.interimResults = false; r.maxAlternatives = 3;
+  r.onresult = e => { done = true; let best = 0, heard = ''; for (let j = 0; j < e.results[0].length; j++) { const al = e.results[0][j].transcript, sc = lcs(tgt, norm(al)) / (tgt.length || 1); if (sc > best) { best = sc; heard = al; } }
+    recMsg('<b class="' + (best >= .8 ? 'ok' : best >= .5 ? 'mid' : 'no') + '">' + (best >= .8 ? '👏 ممتاز' : best >= .5 ? '👍 قريب، عيدها' : '🔁 اسمعها وعيدها') + ' · ' + ard(Math.round(best * 100)) + '٪</b><small dir="ltr">' + esc(heard) + '</small>' + recCtl()); };
+  r.onerror = e => { if (!done) { done = true; recMsg((e.error === 'not-allowed' || e.error === 'service-not-allowed' ? '🎙️ اسمح للمايك والتعرّف على الكلام (Siri) من الإعدادات' : '🎙️ ما وصلني صوت، جرّب مرة ثانية') + recCtl()); } };
+  r.onend = () => { if (!done) { done = true; recMsg('🎙️ ما وصلني صوت، جرّب مرة ثانية' + recCtl()); } };
+  try { r.start(); setTimeout(() => { try { r.stop(); } catch (e) {} }, 7000); } catch (e) { recMsg('ما گدرت أشغّل المايك' + recCtl()); }
+}
+document.addEventListener('toggle', e => {
+  const d = e.target; if (!d || !d.matches || !d.matches('.stp-nbs')) return;
+  const id = d.dataset.nb;
+  if (d.open) { UI.nbo.add(id); const bx = d.querySelector('.stp-nbb'); if (bx && !bx.innerHTML && SECB[id]) bx.innerHTML = SECB[id](); } else UI.nbo.delete(id);
+}, true);
 window.BKSTP = { valid, zhTokens, zhStr, arOf, pyText: st => pyHTML(zhTokens(st), true), randomState, optsFor, apply, data: () => D, cur, M, newChallenge };
 })();

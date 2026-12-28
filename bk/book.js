@@ -584,7 +584,7 @@ const hi = TABS.findIndex(x => x[0] === 'home');
 NEW.slice().reverse().forEach(n => { if (!TABS.some(x => x[0] === n[0])) TABS.splice(hi + 1, 0, n); });
 Promise.all([
   fetch('bk/book_data.json').then(r => r.json()),
-  fetch('bk/a/list.json').then(r => r.json()).catch(() => [])
+  fetch('bk/a/list.json', { cache: 'no-cache' }).then(r => r.json()).catch(() => [])
 ]).then(([d, list]) => {
   const clean = o => typeof o === 'string' ? o.replace(/<span class="py">(.*?)<\/span>/g, '$1').replace(/<\/?[a-z][^>]*>/gi, '') : Array.isArray(o) ? o.map(clean) : o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, clean(v)])) : o;
   BD = clean(d); list.forEach(h => CLIPS.add(h));
